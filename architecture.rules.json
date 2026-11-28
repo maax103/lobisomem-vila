@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "description": "Contrato de modularização (api vs impl) validado por scripts/check-architecture.py. Alterações exigem revisão humana.",
+  "source_roots": ["src", "packages", "modules"],
+  "ignore_dirs": [".git", ".worktrees", "node_modules", ".venv", "venv", "dist", "build", "target", "__pycache__", ".next", "vendor"],
+  "api_names": ["api", "contracts", "interface", "interfaces"],
+  "impl_names": ["impl", "implementation", "internal"],
+  "composition_roots": ["app", "cmd", "main", "bootstrap", "tests", "test", "__tests__"],
+  "rules": {
+    "no_impl_to_impl": true,
+    "no_api_to_api": true,
+    "no_api_to_impl": true,
+    "no_cycles": true
+  },
+  "exceptions": [],
+  "custom_import_patterns": []
+}

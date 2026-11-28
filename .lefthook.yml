@@ -1,0 +1,10 @@
+# Hooks Git locais rápidos (instale com: lefthook install)
+pre-commit:
+  commands:
+    verify-staged:
+      run: ./scripts/verify.sh --staged
+
+pre-push:
+  commands:
+    verify-full-fast:
+      run: ./scripts/verify.sh

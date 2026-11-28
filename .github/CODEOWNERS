@@ -1,0 +1,9 @@
+# Substitua @maax103 pelo usuário ou time responsável ao instanciar este template.
+/AGENTS.md @maax103
+/CLAUDE.md @maax103
+/architecture.rules.json @maax103
+/.lefthook.yml @maax103
+/.agents/ @maax103
+/.claude/ @maax103
+/.github/ @maax103
+/scripts/ @maax103

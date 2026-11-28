@@ -1,0 +1,15 @@
+# Segredos e ambiente local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Isolamento de agentes (git worktrees locais)
+.worktrees/
+
+# Sistema operacional, editores e logs
+.DS_Store
+Thumbs.db
+*.log
+tmp/
