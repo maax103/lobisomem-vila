@@ -5,6 +5,13 @@
 *.pem
 *.key
 
+# Node e builds
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
 # Isolamento de agentes (git worktrees locais)
 .worktrees/
 

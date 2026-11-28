@@ -1,0 +1,107 @@
+import { expect, test } from '@playwright/test';
+
+// PNG 1x1 válido em base64 para simular envio de foto da câmera/galeria
+const TINY_PNG_BUFFER = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAADklEQVR4nGNg+M9AAAoAAXUB/0e5/u8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
+  test('monta roda de 10 amigos, salva foto persistente e joga rodada completa sem erros', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const failedResponses: string[] = [];
+
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+    page.on('response', (res) => {
+      if (res.status() >= 400 && res.url().startsWith('http://127.0.0.1')) {
+        failedResponses.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Lobisomem da Vila' })).toBeVisible();
+
+    // Garante ausência de scroll horizontal no mobile
+    const hasHorizontalOverflow = await page.evaluate(() => {
+      return document.documentElement.scrollWidth > document.documentElement.clientWidth;
+    });
+    expect(hasHorizontalOverflow).toBe(false);
+
+    // Abre guia dos 18 personagens e fecha
+    await page.getByRole('button', { name: '18 Papéis' }).click();
+    await expect(page.getByText('Guia dos 18 Personagens')).toBeVisible();
+    await expect(page.getByText('Lobisomem Alfa')).toBeVisible();
+    await expect(page.getByText('Bobo da Corte')).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar guia de personagens' }).click();
+
+    // Envia uma foto para o avatar da Ana e garante salvamento
+    await page.getByRole('button', { name: 'Alterar avatar de Ana' }).click();
+    await page.getByRole('button', { name: 'Foto / Câmera' }).click();
+    await page.getByTestId('avatar-file-input').setInputFiles({
+      name: 'ana-selfie.png',
+      mimeType: 'image/png',
+      buffer: TINY_PNG_BUFFER,
+    });
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    // Recarrega e verifica que a foto salva de jogo anterior está disponível no modal
+    await page.reload();
+    await page.getByRole('button', { name: 'Alterar avatar de Bruno' }).click();
+    await page.getByRole('button', { name: /Salvas \(1\)/i }).click();
+    await expect(page.getByRole('img', { name: 'Ana' })).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar modal de avatar' }).click();
+
+    // Confere os 3 sets de 10 jogadores
+    await page.getByRole('button', { name: /Papéis \(10\)/i }).click();
+    await page.getByRole('button', { name: /Intrigas & Blefe/i }).click();
+    await expect(page.getByTestId('role-count-bobo_da_corte')).toHaveText('1');
+    await page.getByRole('button', { name: /Lua de Sangue/i }).click();
+    await expect(page.getByTestId('role-count-lobisomem_alfa')).toHaveText('1');
+    await page.getByRole('button', { name: /Clássico 10 Jogadores/i }).click();
+
+    // Configura modo sem voz externa no CI e Modo Moderador para testar o ciclo todo
+    await page.getByRole('button', { name: /Voz & Mesa/i }).click();
+    await page.getByRole('button', { name: 'Só Texto' }).click();
+    await page.getByRole('button', { name: /Modo Moderador/i }).click();
+
+    // Inicia partida
+    await page.getByTestId('start-match-btn').click();
+    await expect(page.getByText('Distribuição Secreta')).toBeVisible();
+    await page.getByRole('button', { name: 'Ir direto p/ Noite 1' }).click();
+
+    // Noite 1
+    await expect(page.getByText('A Vila Dorme')).toBeVisible();
+    await expect(page.getByTestId('narrator-caption')).toContainText('primeira noite');
+    await page.getByTestId('begin-night-steps-btn').click();
+
+    for (let guard = 0; guard < 10; guard++) {
+      if (await page.getByText('Amanhecer na Vila').isVisible()) break;
+      const title = (await page.getByTestId('night-step-title').textContent()) ?? '';
+      if (title.includes('Guardião') || title.includes('Alcateia')) {
+        await page.locator('[data-testid^="night-target-"]').first().click();
+        await page.getByTestId('confirm-night-step-btn').click();
+      } else if (title.includes('Vidente')) {
+        await page.locator('[data-testid^="night-target-"]').nth(1).click();
+        await page.getByTestId('seer-reveal-btn').click();
+        await page.getByTestId('confirm-night-step-btn').click();
+      } else {
+        await page.getByTestId('confirm-night-step-btn').click();
+      }
+    }
+
+    await expect(page.getByText('Amanhecer na Vila')).toBeVisible();
+    await page.getByTestId('open-debate-btn').click();
+    await expect(page.getByTestId('debate-timer')).toBeVisible();
+    await page.getByTestId('go-to-vote-btn').click();
+    await page.locator('[data-testid^="vote-candidate-"]').first().click();
+    await page.getByTestId('confirm-vote-eliminate-btn').click();
+
+    await expect(page.getByText('A Vila Dorme')).toBeVisible();
+    expect(pageErrors).toEqual([]);
+    expect(failedResponses).toEqual([]);
+  });
+});

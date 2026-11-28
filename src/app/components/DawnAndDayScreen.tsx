@@ -1,0 +1,557 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Crosshair, Pause, Play, Plus, Skull, Sun, Vote } from 'lucide-react';
+import type { GameState } from '../../domain/api';
+import { getAlivePlayers } from '../../domain/impl/engine';
+import { getRoleDefinition } from '../../domain/impl/roles';
+import type { NarrationPlaybackState } from '../../narration/api';
+import { NarratorBar } from './NarratorBar';
+import { PlayerAvatarBadge } from './PlayerAvatarBadge';
+
+interface DawnAndDayScreenProps {
+  state: GameState;
+  narration: NarrationPlaybackState;
+  onStartDebate: () => void;
+  onStartVoting: () => void;
+  onSubmitVote: (targetPlayerId: string | null) => void;
+  onSubmitHunterShot: (targetPlayerId: string) => void;
+  onDebateThirtySecondsLeft: () => void;
+  onOpenEncyclopedia: () => void;
+  onRepeatNarration: () => void;
+  onToggleMute: () => void;
+  onCycleRate: () => void;
+}
+
+function formatTimer(totalSeconds: number): string {
+  const min = Math.floor(totalSeconds / 60);
+  const sec = totalSeconds % 60;
+  return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}
+
+function HunterRevengeView({
+  state,
+  narration,
+  onSubmitHunterShot,
+  onRepeatNarration,
+  onToggleMute,
+  onCycleRate,
+}: Pick<
+  DawnAndDayScreenProps,
+  'state' | 'narration' | 'onSubmitHunterShot' | 'onRepeatNarration' | 'onToggleMute' | 'onCycleRate'
+>) {
+  const [hunterTargetId, setHunterTargetId] = useState<string | null>(null);
+  const alivePlayers = getAlivePlayers(state);
+  const hunterId = state.pendingHunterIds[0];
+  const hunter = state.players.find((p) => p.id === hunterId);
+
+  return (
+    <div className="flex min-h-dvh flex-col justify-between px-4 py-4">
+      <NarratorBar
+        narration={narration}
+        onRepeat={onRepeatNarration}
+        onToggleMute={onToggleMute}
+        onCycleRate={onCycleRate}
+      />
+
+      <div className="my-4 flex-1 space-y-4">
+        <div className="rounded-3xl border border-amber-500/50 bg-amber-950/30 p-5 text-center space-y-2">
+          <Crosshair className="mx-auto h-10 w-10 text-amber-400" />
+          <h1 className="text-2xl font-black text-white">Último Tiro do Caçador</h1>
+          <p className="text-xs text-amber-100">
+            <strong>{hunter?.name ?? 'O Caçador'}</strong> foi eliminado e pode levar 1 sobrevivente junto!
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {alivePlayers.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setHunterTargetId(p.id)}
+              className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left ${
+                hunterTargetId === p.id
+                  ? 'border-rose-400 bg-rose-500/20'
+                  : 'border-slate-800 bg-[#111726]'
+              }`}
+            >
+              <PlayerAvatarBadge
+                avatar={p.avatar}
+                name={p.name}
+                size="sm"
+                selected={hunterTargetId === p.id}
+              />
+              <span className="text-xs font-bold text-white truncate">{p.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        disabled={!hunterTargetId}
+        onClick={() => hunterTargetId && onSubmitHunterShot(hunterTargetId)}
+        className="w-full min-h-14 rounded-2xl bg-rose-500 px-4 text-sm font-extrabold text-white disabled:opacity-40"
+      >
+        Disparar Último Tiro
+      </button>
+    </div>
+  );
+}
+
+function DayDebateView({
+  state,
+  narration,
+  onStartVoting,
+  onDebateThirtySecondsLeft,
+  onOpenEncyclopedia,
+  onRepeatNarration,
+  onToggleMute,
+  onCycleRate,
+}: Pick<
+  DawnAndDayScreenProps,
+  | 'state'
+  | 'narration'
+  | 'onStartVoting'
+  | 'onDebateThirtySecondsLeft'
+  | 'onOpenEncyclopedia'
+  | 'onRepeatNarration'
+  | 'onToggleMute'
+  | 'onCycleRate'
+>) {
+  const [secondsLeft, setSecondsLeft] = useState(state.config.debateSeconds);
+  const [timerRunning, setTimerRunning] = useState(true);
+  const warnedRef = useRef(false);
+  const alivePlayers = getAlivePlayers(state);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const interval = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        const next = Math.max(0, prev - 1);
+        if (next === 30 && !warnedRef.current) {
+          warnedRef.current = true;
+          onDebateThirtySecondsLeft();
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [timerRunning, onDebateThirtySecondsLeft]);
+
+  return (
+    <div className="flex min-h-dvh flex-col justify-between px-4 py-4">
+      <div className="space-y-3">
+        <NarratorBar
+          narration={narration}
+          onRepeat={onRepeatNarration}
+          onToggleMute={onToggleMute}
+          onCycleRate={onCycleRate}
+        />
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
+            Dia {state.round} • Debate
+          </span>
+          <button
+            type="button"
+            onClick={onOpenEncyclopedia}
+            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-[#111726] px-2.5 py-1 text-xs font-semibold text-slate-200"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-amber-400" />
+            Regras / Papéis
+          </button>
+        </div>
+      </div>
+
+      <div className="my-4 flex-1 space-y-4">
+        <div className="rounded-3xl border border-slate-800 bg-[#111726] p-5 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Tempo de discussão
+          </p>
+          <div
+            className={`mt-1 font-mono text-6xl font-black tracking-tight ${
+              secondsLeft <= 30 ? 'text-rose-400' : 'text-white'
+            }`}
+            data-testid="debate-timer"
+          >
+            {formatTimer(secondsLeft)}
+          </div>
+          <div className="mt-4 flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSecondsLeft((s) => Math.max(0, s - 30))}
+              className="rounded-xl border border-slate-700 bg-[#080B13] px-3 py-2 text-xs font-bold text-slate-200"
+            >
+              -30s
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimerRunning((v) => !v)}
+              className="flex items-center gap-1.5 rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white"
+            >
+              {timerRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {timerRunning ? 'Pausar' : 'Retomar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSecondsLeft((s) => s + 60)}
+              className="flex items-center gap-1 rounded-xl border border-slate-700 bg-[#080B13] px-3 py-2 text-xs font-bold text-slate-200"
+            >
+              <Plus className="h-3.5 w-3.5" />1 min
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Sobreviventes ({alivePlayers.length}/{state.players.length})
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {state.players.map((p) => (
+              <div
+                key={p.id}
+                className={`flex items-center gap-2 rounded-2xl border p-2 ${
+                  p.alive
+                    ? 'border-slate-800 bg-[#111726]'
+                    : 'border-slate-800/40 bg-[#080B13] opacity-55'
+                }`}
+              >
+                <PlayerAvatarBadge avatar={p.avatar} name={p.name} size="sm" alive={p.alive} />
+                <div className="min-w-0">
+                  <p className={`text-xs font-bold truncate ${p.alive ? 'text-white' : 'line-through text-slate-400'}`}>
+                    {p.name}
+                  </p>
+                  {!p.alive && <p className="text-[10px] text-rose-300 truncate">Eliminado</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={onStartVoting}
+        data-testid="go-to-vote-btn"
+        className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
+      >
+        <Vote className="h-5 w-5" />
+        Encerrar Debate e Votar
+      </button>
+    </div>
+  );
+}
+
+function DayVoteView({
+  state,
+  narration,
+  onSubmitVote,
+  onRepeatNarration,
+  onToggleMute,
+  onCycleRate,
+}: Pick<
+  DawnAndDayScreenProps,
+  'state' | 'narration' | 'onSubmitVote' | 'onRepeatNarration' | 'onToggleMute' | 'onCycleRate'
+>) {
+  const [voteMode, setVoteMode] = useState<'direct' | 'ballot'>('direct');
+  const [selectedVoteTarget, setSelectedVoteTarget] = useState<string | null>(null);
+  const [ballots, setBallots] = useState<Record<string, string>>({});
+
+  const alivePlayers = getAlivePlayers(state);
+
+  const ballotTally = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const voter of alivePlayers) {
+      const targetId = ballots[voter.id];
+      if (!targetId) continue;
+      const weight = voter.currentRole === 'prefeito' ? 2 : 1;
+      counts.set(targetId, (counts.get(targetId) ?? 0) + weight);
+    }
+    let leaderId: string | null = null;
+    let leaderVotes = 0;
+    let tied = false;
+    for (const [targetId, total] of counts.entries()) {
+      if (total > leaderVotes) {
+        leaderVotes = total;
+        leaderId = targetId;
+        tied = false;
+      } else if (total === leaderVotes && total > 0) {
+        tied = true;
+      }
+    }
+    return { leaderId, leaderVotes, tied };
+  }, [alivePlayers, ballots]);
+
+  const effectiveTarget = voteMode === 'direct' ? selectedVoteTarget : ballotTally.leaderId;
+
+  return (
+    <div className="flex min-h-dvh flex-col justify-between px-4 py-4">
+      <div className="space-y-3">
+        <NarratorBar
+          narration={narration}
+          onRepeat={onRepeatNarration}
+          onToggleMute={onToggleMute}
+          onCycleRate={onCycleRate}
+        />
+
+        <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4">
+          <h1 className="text-lg font-black text-white">Votação da Vila — Dia {state.round}</h1>
+          <p className="mt-0.5 text-xs text-slate-400">
+            Escolha quem será eliminado pela roda ou pule a votação caso haja empate/acordo.
+          </p>
+
+          <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-[#080B13] p-1">
+            <button
+              type="button"
+              onClick={() => setVoteMode('direct')}
+              className={`rounded-lg py-2 text-xs font-bold ${
+                voteMode === 'direct' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
+              }`}
+            >
+              Escolha Direta
+            </button>
+            <button
+              type="button"
+              onClick={() => setVoteMode('ballot')}
+              className={`rounded-lg py-2 text-xs font-bold ${
+                voteMode === 'ballot' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
+              }`}
+            >
+              Voto por Jogador
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="my-4 flex-1 space-y-2.5 overflow-y-auto">
+        {voteMode === 'direct' ? (
+          <div className="grid grid-cols-2 gap-2">
+            {alivePlayers.map((p) => {
+              const picked = selectedVoteTarget === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedVoteTarget(picked ? null : p.id)}
+                  data-testid={`vote-candidate-${p.id}`}
+                  className={`flex items-center gap-2.5 rounded-2xl border p-3 text-left transition ${
+                    picked
+                      ? 'border-rose-400 bg-rose-500/20'
+                      : 'border-slate-800 bg-[#111726] hover:border-slate-600'
+                  }`}
+                >
+                  <PlayerAvatarBadge avatar={p.avatar} name={p.name} size="sm" selected={picked} />
+                  <span className="text-xs font-bold text-white truncate">{p.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {alivePlayers.map((voter) => (
+              <div
+                key={voter.id}
+                className="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-[#111726] p-2.5"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <PlayerAvatarBadge
+                    avatar={voter.avatar}
+                    name={voter.name}
+                    size="xs"
+                    badgeText={
+                      state.config.mode === 'moderador' && voter.currentRole === 'prefeito'
+                        ? '2x'
+                        : undefined
+                    }
+                  />
+                  <span className="text-xs font-bold text-white truncate">{voter.name}</span>
+                </div>
+                <select
+                  value={ballots[voter.id] ?? ''}
+                  onChange={(e) =>
+                    setBallots((prev) => ({
+                      ...prev,
+                      [voter.id]: e.target.value,
+                    }))
+                  }
+                  className="max-w-[52%] rounded-xl border border-slate-700 bg-[#080B13] px-2.5 py-2 text-xs text-white"
+                  aria-label={`Voto de ${voter.name}`}
+                >
+                  <option value="">Sem voto</option>
+                  {alivePlayers
+                    .filter((candidate) => candidate.id !== voter.id)
+                    .map((candidate) => (
+                      <option key={candidate.id} value={candidate.id}>
+                        {candidate.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            ))}
+
+            {ballotTally.leaderId && (
+              <p className="rounded-xl border border-slate-700 bg-[#080B13] p-3 text-xs text-slate-200">
+                {ballotTally.tied
+                  ? `Empate na liderança (${ballotTally.leaderVotes} votos). Use Escolha Direta ou pule.`
+                  : `Mais votado: ${state.players.find((p) => p.id === ballotTally.leaderId)?.name} (${ballotTally.leaderVotes} votos)`}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <button
+          type="button"
+          disabled={!effectiveTarget || (voteMode === 'ballot' && ballotTally.tied)}
+          onClick={() => effectiveTarget && onSubmitVote(effectiveTarget)}
+          data-testid="confirm-vote-eliminate-btn"
+          className="flex w-full min-h-13 items-center justify-center gap-2 rounded-2xl bg-rose-500 px-4 text-sm font-extrabold text-white disabled:opacity-40"
+        >
+          <Skull className="h-4 w-4" />
+          Eliminar Selecionado
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSubmitVote(null)}
+          data-testid="skip-vote-btn"
+          className="w-full min-h-11 rounded-2xl border border-slate-700 bg-[#111726] px-4 text-xs font-bold text-slate-300 hover:border-slate-500"
+        >
+          Pular Votação (ninguém eliminado)
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function DawnAndDayScreen(props: DawnAndDayScreenProps) {
+  const { state, narration, onStartDebate, onRepeatNarration, onToggleMute, onCycleRate } = props;
+
+  if (state.phase === 'hunter_revenge') {
+    return (
+      <HunterRevengeView
+        key={`hunter-${state.round}-${state.pendingHunterIds[0] ?? ''}`}
+        state={state}
+        narration={narration}
+        onSubmitHunterShot={props.onSubmitHunterShot}
+        onRepeatNarration={onRepeatNarration}
+        onToggleMute={onToggleMute}
+        onCycleRate={onCycleRate}
+      />
+    );
+  }
+
+  if (state.phase === 'day_debate') {
+    return (
+      <DayDebateView
+        key={`debate-${state.round}`}
+        state={state}
+        narration={narration}
+        onStartVoting={props.onStartVoting}
+        onDebateThirtySecondsLeft={props.onDebateThirtySecondsLeft}
+        onOpenEncyclopedia={props.onOpenEncyclopedia}
+        onRepeatNarration={onRepeatNarration}
+        onToggleMute={onToggleMute}
+        onCycleRate={onCycleRate}
+      />
+    );
+  }
+
+  if (state.phase === 'day_vote') {
+    return (
+      <DayVoteView
+        key={`vote-${state.round}`}
+        state={state}
+        narration={narration}
+        onSubmitVote={props.onSubmitVote}
+        onRepeatNarration={onRepeatNarration}
+        onToggleMute={onToggleMute}
+        onCycleRate={onCycleRate}
+      />
+    );
+  }
+
+  const report = state.dawnReport;
+  const deadPlayers = (report?.deadPlayerIds ?? [])
+    .map((id) => state.players.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+  return (
+    <div className="flex min-h-dvh flex-col justify-between px-4 py-4">
+      <NarratorBar
+        narration={narration}
+        onRepeat={onRepeatNarration}
+        onToggleMute={onToggleMute}
+        onCycleRate={onCycleRate}
+      />
+
+      <div className="my-5 flex-1 space-y-4">
+        <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-b from-amber-950/35 to-[#111726] p-6 text-center">
+          <Sun className="mx-auto h-12 w-12 text-amber-300" />
+          <p className="mt-2 text-xs font-bold uppercase tracking-widest text-amber-300">
+            Dia {state.round}
+          </p>
+          <h1 className="mt-1 text-2xl font-black text-white">Amanhecer na Vila</h1>
+          <p className="mt-2 text-xs text-slate-300">
+            {deadPlayers.length === 0
+              ? 'Todos sobrevivem para debater hoje.'
+              : `${deadPlayers.length} jogador(es) não resistiram à noite.`}
+          </p>
+        </div>
+
+        {deadPlayers.length > 0 && (
+          <div className="space-y-2">
+            {deadPlayers.map((dead) => {
+              const role = getRoleDefinition(dead.initialRole);
+              return (
+                <div
+                  key={dead.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/20 p-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <PlayerAvatarBadge
+                      avatar={dead.avatar}
+                      name={dead.name}
+                      size="md"
+                      alive={false}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-white truncate">{dead.name}</p>
+                      <p className="text-xs text-rose-200 truncate">
+                        {dead.eliminationCause ?? 'Eliminado'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-xl bg-black/40 px-2.5 py-1 text-xs font-semibold text-slate-200">
+                    {role.emoji} {role.name}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {report && report.events.length > 0 && (
+          <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Resumo da madrugada
+            </p>
+            {report.events.map((line, i) => (
+              <p key={i} className="text-xs text-slate-200">
+                • {line}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={onStartDebate}
+        data-testid="open-debate-btn"
+        className="w-full min-h-14 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
+      >
+        Abrir Debate na Roda
+      </button>
+    </div>
+  );
+}

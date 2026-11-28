@@ -1,0 +1,250 @@
+import { describe, expect, it } from 'vitest';
+import type { GameState, PlayerInput, RoleDeck, RoleId } from '../../src/domain/api';
+import {
+  createMatch,
+  getAlivePlayers,
+  markRoleRevealed,
+  revealAllRolesForModerator,
+  startDebate,
+  startNight,
+  startVoting,
+  submitDayVote,
+  submitHunterShot,
+  submitNightStep,
+} from '../../src/domain/impl/engine';
+
+function makePlayers(count: number): PlayerInput[] {
+  return Array.from({ length: count }, (_, idx) => ({
+    id: `p${idx + 1}`,
+    name: `Jogador ${idx + 1}`,
+    avatar: { kind: 'emoji', emoji: '🐺', bgColor: '#1E293B' },
+  }));
+}
+
+/** Cria partida com papéis posicionados exatamente na ordem fornecida (rng=0 mantém ordem reversa previsível, ou mapeamos direto no estado). */
+function createDeterministicState(roles: RoleId[]): GameState {
+  const players = makePlayers(roles.length);
+  const deck: RoleDeck = {};
+  for (const r of roles) {
+    deck[r] = (deck[r] ?? 0) + 1;
+  }
+  const base = createMatch({
+    players,
+    deck,
+    config: { mode: 'moderador', presetId: 'personalizado', debateSeconds: 180 },
+  });
+  return {
+    ...base,
+    players: base.players.map((p, idx) => ({
+      ...p,
+      initialRole: roles[idx]!,
+      currentRole: roles[idx]!,
+      inCult: roles[idx] === 'lider_culto',
+    })),
+  };
+}
+
+describe('Motor de regras do Lobisomem (18 papéis)', () => {
+  it('faz revelação sequencial de cartas até a Noite 1 e suporta 10 jogadores completos', () => {
+    const players = makePlayers(10);
+    let state = createMatch({
+      players,
+      deck: {
+        lobisomem: 2,
+        vidente: 1,
+        guardiao: 1,
+        bruxa: 1,
+        cacador: 1,
+        prefeito: 1,
+        aldeao: 3,
+      },
+      config: { mode: 'mesa_guiada', presetId: 'classico_10', debateSeconds: 300 },
+    });
+
+    expect(state.phase).toBe('role_reveal');
+    for (let i = 0; i < 10; i++) {
+      expect(state.revealIndex).toBe(i);
+      state = markRoleRevealed(state);
+    }
+    expect(state.phase).toBe('night_intro');
+  });
+
+  it('aplica proteção do Guardião, impede repetição em noites seguidas e permite Bruxa salvar ou envenenar', () => {
+    let state = createDeterministicState([
+      'lobisomem',
+      'guardiao',
+      'bruxa',
+      'vidente',
+      'aldeao',
+      'aldeao',
+    ]);
+    state = revealAllRolesForModerator(state);
+    state = startNight(state);
+
+    // Noite 1: Guardião protege p5; Lobos atacam p5 (salvo!); Bruxa envenena p6; Vidente olha p1
+    expect(state.currentNightStep?.step).toBe('guardiao');
+    state = submitNightStep(state, { targetIds: ['p5'] });
+
+    expect(state.currentNightStep?.step).toBe('lobisomens');
+    state = submitNightStep(state, { targetIds: ['p5'] });
+
+    expect(state.currentNightStep?.step).toBe('bruxa');
+    expect(state.currentNightStep?.witchAttackedTargetId).toBe('p5');
+    state = submitNightStep(state, { witchHeal: false, witchPoisonTargetId: 'p6' });
+
+    expect(state.currentNightStep?.step).toBe('vidente');
+    state = submitNightStep(state, { targetIds: ['p1'] });
+
+    expect(state.phase).toBe('dawn_report');
+    expect(state.dawnReport?.savedFromAttack).toBe(true);
+    expect(state.dawnReport?.deadPlayerIds).toEqual(['p6']);
+
+    // Dia 1: pula voto -> Noite 2 -> Guardião não pode repetir p5
+    state = startDebate(state);
+    state = startVoting(state);
+    state = submitDayVote(state, null);
+    expect(state.phase).toBe('night_intro');
+
+    state = startNight(state);
+    expect(state.currentNightStep?.step).toBe('guardiao');
+    expect(() => submitNightStep(state, { targetIds: ['p5'] })).toThrow();
+
+    // Guardião protege p4, Lobos atacam p5, Bruxa salva p5 com Poção de Cura única
+    state = submitNightStep(state, { targetIds: ['p4'] });
+    state = submitNightStep(state, { targetIds: ['p5'] });
+    state = submitNightStep(state, { witchHeal: true });
+    state = submitNightStep(state, { targetIds: ['p2'] });
+
+    expect(state.phase).toBe('dawn_report');
+    expect(state.dawnReport?.deadPlayerIds).toEqual([]);
+    expect(state.witchHealUsed).toBe(true);
+    expect(state.witchPoisonUsed).toBe(true);
+  });
+
+  it('dispara último tiro do Caçador, propaga morte para Amante e promove Vidente Aprendiz', () => {
+    let state = createDeterministicState([
+      'cupido',
+      'lobisomem',
+      'vidente',
+      'vidente_aprendiz',
+      'cacador',
+      'aldeao',
+    ]);
+    state = revealAllRolesForModerator(state);
+    state = startNight(state);
+
+    // Noite 1: Cupido une p3 (Vidente) e p6 (Aldeão)
+    expect(state.currentNightStep?.step).toBe('cupido');
+    state = submitNightStep(state, { targetIds: ['p3', 'p6'] });
+    expect(state.currentNightStep?.step).toBe('amantes_reconhecimento');
+    state = submitNightStep(state, {});
+
+    // Lobos atacam p5 (Caçador)
+    state = submitNightStep(state, { targetIds: ['p5'] });
+    // Vidente investiga p2
+    state = submitNightStep(state, { targetIds: ['p2'] });
+
+    // Caçador morreu à noite -> hunter_revenge antes do amanhecer
+    expect(state.phase).toBe('hunter_revenge');
+    // Caçador atira em p3 (Vidente, amante de p6) -> p6 morre por amor e p4 (Aprendiz) vira Vidente!
+    state = submitHunterShot(state, 'p3');
+
+    // Sobram p1 (Cupido), p2 (Lobisomem), p4 (Vidente promovida) -> 1 lobo vs 2 vila -> continua no dawn_report
+    expect(state.phase).toBe('dawn_report');
+    const p6 = state.players.find((p) => p.id === 'p6');
+    const p4 = state.players.find((p) => p.id === 'p4');
+    expect(p6?.alive).toBe(false);
+    expect(p4?.currentRole).toBe('vidente');
+  });
+
+  it('dá vitória imediata ao Bobo da Corte se ele for eliminado na votação do dia', () => {
+    let state = createDeterministicState(['lobisomem', 'bobo_da_corte', 'aldeao', 'aldeao', 'aldeao']);
+    state = revealAllRolesForModerator(state);
+    state = startNight(state);
+    state = submitNightStep(state, { targetIds: ['p3'] });
+    state = startDebate(state);
+    state = startVoting(state);
+    state = submitDayVote(state, 'p2');
+
+    expect(state.phase).toBe('game_over');
+    expect(state.winner?.winner).toBe('bobo_da_corte');
+  });
+
+  it('converte o Amaldiçoado em Lobisomem e faz Ancião resistir ao 1º ataque noturno', () => {
+    let state = createDeterministicState([
+      'lobisomem',
+      'amaldicoado',
+      'anciao',
+      'aldeao',
+      'aldeao',
+    ]);
+    state = revealAllRolesForModerator(state);
+
+    // Noite 1: Lobisomem ataca o Ancião -> sobrevive ao 1º ataque
+    state = startNight(state);
+    state = submitNightStep(state, { targetIds: ['p3'] });
+    expect(state.phase).toBe('dawn_report');
+    expect(state.dawnReport?.elderSurvived).toBe(true);
+    expect(state.players.find((p) => p.id === 'p3')?.alive).toBe(true);
+
+    // Pula votação -> Noite 2: Lobisomem morde o Amaldiçoado -> vira Lobisomem
+    state = startDebate(state);
+    state = startVoting(state);
+    state = submitDayVote(state, null);
+    state = startNight(state);
+    state = submitNightStep(state, { targetIds: ['p2'] });
+
+    expect(state.phase).toBe('dawn_report');
+    const cursed = state.players.find((p) => p.id === 'p2');
+    expect(cursed?.alive).toBe(true);
+    expect(cursed?.currentRole).toBe('lobisomem');
+  });
+
+  it('suporta infecção do Lobisomem Alfa, vitória do Líder de Culto e Lobisomem Solitário', () => {
+    // 1. Infecção do Lobisomem Alfa
+    let alphaState = createDeterministicState([
+      'lobisomem_alfa',
+      'aldeao',
+      'aldeao',
+      'aldeao',
+      'aldeao',
+    ]);
+    alphaState = revealAllRolesForModerator(alphaState);
+    alphaState = startNight(alphaState);
+    alphaState = submitNightStep(alphaState, { targetIds: ['p2'] });
+    expect(alphaState.currentNightStep?.step).toBe('lobisomem_alfa');
+    alphaState = submitNightStep(alphaState, { alphaInfect: true });
+    expect(alphaState.alphaInfectionUsed).toBe(true);
+    expect(alphaState.players.find((p) => p.id === 'p2')?.currentRole).toBe('lobisomem');
+
+    // 2. Vitória do Líder de Culto
+    let cultState = createDeterministicState(['lobisomem', 'lider_culto', 'aldeao', 'aldeao']);
+    cultState = revealAllRolesForModerator(cultState);
+    cultState = startNight(cultState);
+    cultState = submitNightStep(cultState, { targetIds: ['p3'] }); // lobo mata p3
+    cultState = submitNightStep(cultState, { targetIds: ['p1'] }); // culto converte p1
+    cultState = startDebate(cultState);
+    cultState = startVoting(cultState);
+    // Elimina p4 no dia -> sobram p1 (no culto) e p2 (líder do culto) -> Culto vence!
+    cultState = submitDayVote(cultState, 'p4');
+    expect(cultState.phase).toBe('game_over');
+    expect(cultState.winner?.winner).toBe('lider_culto');
+
+    // 3. Vitória da Vila ao eliminar o único Lobisomem
+    let soloState = createDeterministicState([
+      'lobisomem_solitario',
+      'aldeao',
+      'aldeao',
+      'aldeao',
+    ]);
+    soloState = revealAllRolesForModerator(soloState);
+    soloState = startNight(soloState);
+    soloState = submitNightStep(soloState, { targetIds: ['p2'] });
+    soloState = startDebate(soloState);
+    soloState = startVoting(soloState);
+    soloState = submitDayVote(soloState, 'p1');
+    expect(soloState.phase).toBe('game_over');
+    expect(soloState.winner?.winner).toBe('vila');
+    expect(getAlivePlayers(soloState)).toHaveLength(2);
+  });
+});

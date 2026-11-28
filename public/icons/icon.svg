@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#080B13" />
+  <circle cx="256" cy="212" r="142" fill="url(#moon)" opacity="0.92" />
+  <path
+    d="M150 398c8-64 34-126 52-154l-14-66 56 40c18-6 36-6 54 0l56-40-14 66c18 28 44 90 52 154H150Z"
+    fill="#0F172A"
+    stroke="#F8FAFC"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <circle cx="218" cy="284" r="12" fill="#EF4444" />
+  <circle cx="294" cy="284" r="12" fill="#EF4444" />
+  <path d="M236 332l20 18 20-18" stroke="#F8FAFC" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+  <defs>
+    <radialGradient id="moon" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(256 180) rotate(90) scale(170)">
+      <stop stop-color="#FDE68A" />
+      <stop offset="0.65" stop-color="#F59E0B" />
+      <stop offset="1" stop-color="#78350F" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+</svg>

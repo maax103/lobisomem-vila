@@ -1,0 +1,813 @@
+import { useMemo, useState } from 'react';
+import {
+  BookOpen,
+  Download,
+  Loader2,
+  Play,
+  Plus,
+  Scale,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
+  Volume2,
+} from 'lucide-react';
+import type {
+  Faction,
+  GameMode,
+  PlayerAvatar,
+  PlayerInput,
+  PresetId,
+  RoleDeck,
+  RoleId,
+} from '../../domain/api';
+import { ROLE_LIST } from '../../domain/impl/roles';
+import {
+  ROLE_PRESETS,
+  adaptPresetToPlayerCount,
+  computeDeckBalance,
+  countDeckCards,
+} from '../../domain/impl/presets';
+import type { NarrationPlaybackState, PiperVoiceId, TtsBackend } from '../../narration/api';
+import type { SavedPhotoEntry, SavedPlayerDto } from '../../storage/api';
+import { AVATAR_BG_COLORS, AVATAR_EMOJIS } from '../../storage/impl/localStorageAdapter';
+import { PlayerAvatarBadge } from './PlayerAvatarBadge';
+
+interface SetupScreenProps {
+  players: PlayerInput[];
+  savedPlayers: SavedPlayerDto[];
+  lastRosterIds: string[];
+  savedPhotos: SavedPhotoEntry[];
+  presetId: PresetId;
+  deck: RoleDeck;
+  mode: GameMode;
+  debateSeconds: number;
+  narration: NarrationPlaybackState;
+  onAddPlayer: (name: string, avatar: PlayerAvatar) => void;
+  onUpdatePlayerName: (playerId: string, name: string) => void;
+  onRemovePlayer: (playerId: string) => void;
+  onFillToTen: () => void;
+  onLoadLastRoster: () => void;
+  onAddSavedPlayer: (saved: SavedPlayerDto) => void;
+  onDeleteSavedPlayer: (playerId: string) => void;
+  onOpenAvatarPicker: (playerId: string) => void;
+  onSelectPreset: (presetId: PresetId) => void;
+  onUpdateRoleCount: (roleId: RoleId, delta: number) => void;
+  onAutoAdaptDeck: () => void;
+  onChangeMode: (mode: GameMode) => void;
+  onChangeDebateSeconds: (seconds: number) => void;
+  onChangeBackend: (backend: TtsBackend) => void;
+  onChangePiperVoice: (voiceId: PiperVoiceId) => void;
+  onDownloadPiperVoice: (voiceId: PiperVoiceId) => void;
+  onRemovePiperVoice: (voiceId: PiperVoiceId) => void;
+  onChangeAmbienceVolume: (volume: number) => void;
+  onToggleSfx: (enabled: boolean) => void;
+  onTestNarrator: () => void;
+  onOpenEncyclopedia: () => void;
+  onStartMatch: () => void;
+}
+
+type SetupTab = 'players' | 'roles' | 'audio';
+
+const FACTION_GROUPS: Array<{ faction: Faction; title: string; badgeClass: string }> = [
+  { faction: 'alcateia', title: 'Alcateia (Mal)', badgeClass: 'text-rose-300' },
+  { faction: 'vila', title: 'Vila (Bem)', badgeClass: 'text-emerald-300' },
+  { faction: 'neutro', title: 'Neutros / Especiais', badgeClass: 'text-amber-300' },
+];
+
+const DEFAULT_NEW_EMOJI_POOL = AVATAR_EMOJIS;
+
+export function SetupScreen(props: SetupScreenProps) {
+  const {
+    players,
+    savedPlayers,
+    lastRosterIds,
+    presetId,
+    deck,
+    mode,
+    debateSeconds,
+    narration,
+    onAddPlayer,
+    onUpdatePlayerName,
+    onRemovePlayer,
+    onFillToTen,
+    onLoadLastRoster,
+    onAddSavedPlayer,
+    onDeleteSavedPlayer,
+    onOpenAvatarPicker,
+    onSelectPreset,
+    onUpdateRoleCount,
+    onAutoAdaptDeck,
+    onChangeMode,
+    onChangeDebateSeconds,
+    onChangeBackend,
+    onChangePiperVoice,
+    onDownloadPiperVoice,
+    onRemovePiperVoice,
+    onChangeAmbienceVolume,
+    onToggleSfx,
+    onTestNarrator,
+    onOpenEncyclopedia,
+    onStartMatch,
+  } = props;
+
+  const [activeTab, setActiveTab] = useState<SetupTab>('players');
+  const [newPlayerName, setNewPlayerName] = useState('');
+
+  const balance = useMemo(() => computeDeckBalance(deck), [deck]);
+  const totalCards = countDeckCards(deck);
+  const countsMatch = players.length >= 4 && totalCards === players.length;
+  const canStart = countsMatch && balance.wolfCount >= 1;
+
+  const availableSavedPlayers = useMemo(() => {
+    const activeIds = new Set(players.map((p) => p.id));
+    return savedPlayers.filter((sp) => !activeIds.has(sp.id));
+  }, [players, savedPlayers]);
+
+  function handleAddSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newPlayerName.trim();
+    if (!trimmed) return;
+    const emoji = DEFAULT_NEW_EMOJI_POOL[players.length % DEFAULT_NEW_EMOJI_POOL.length] ?? '🐺';
+    const bgColor = AVATAR_BG_COLORS[players.length % AVATAR_BG_COLORS.length] ?? '#1E293B';
+    onAddPlayer(trimmed, { kind: 'emoji', emoji, bgColor });
+    setNewPlayerName('');
+  }
+
+  const balanceMeterPercent = Math.min(95, Math.max(5, 50 + balance.balanceScore * 2.5));
+
+  return (
+    <div className="flex min-h-dvh flex-col pb-28">
+      {/* Cabeçalho */}
+      <header className="border-b border-slate-800/80 bg-[#0D121F]/95 px-4 pt-4 pb-3 backdrop-blur">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-2xl" role="img" aria-hidden="true">
+                🐺
+              </span>
+              <h1 className="text-lg font-extrabold tracking-tight text-white">
+                Lobisomem da Vila
+              </h1>
+            </div>
+            <p className="text-xs text-slate-400">
+              Roda presencial • 18 papéis • Narração IA local
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenEncyclopedia}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111726] px-3 py-2 text-xs font-semibold text-amber-300 hover:border-amber-400/50"
+          >
+            <BookOpen className="h-4 w-4" />
+            18 Papéis
+          </button>
+        </div>
+
+        {/* Abas principais */}
+        <nav className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl bg-[#080B13] p-1" aria-label="Configuração da partida">
+          <button
+            type="button"
+            onClick={() => setActiveTab('players')}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
+              activeTab === 'players'
+                ? 'bg-amber-400 text-slate-950'
+                : 'text-slate-300 hover:bg-slate-800/70'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            Turma ({players.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('roles')}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
+              activeTab === 'roles'
+                ? 'bg-amber-400 text-slate-950'
+                : 'text-slate-300 hover:bg-slate-800/70'
+            }`}
+          >
+            <Scale className="h-3.5 w-3.5" />
+            Papéis ({totalCards})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('audio')}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
+              activeTab === 'audio'
+                ? 'bg-amber-400 text-slate-950'
+                : 'text-slate-300 hover:bg-slate-800/70'
+            }`}
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            Voz & Mesa
+          </button>
+        </nav>
+      </header>
+
+      <main className="flex-1 space-y-4 px-4 py-4">
+        {activeTab === 'players' && (
+          <section className="space-y-4" aria-label="Jogadores da roda">
+            {/* Adicionar novo jogador */}
+            <form onSubmit={handleAddSubmit} className="flex gap-2">
+              <input
+                type="text"
+                value={newPlayerName}
+                onChange={(e) => setNewPlayerName(e.target.value)}
+                placeholder="Nome do amigo (ex: Ana)"
+                maxLength={24}
+                className="min-h-12 flex-1 rounded-xl border border-slate-700 bg-[#111726] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!newPlayerName.trim()}
+                className="flex min-h-12 items-center gap-1.5 rounded-xl bg-amber-400 px-4 text-sm font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" />
+                Adicionar
+              </button>
+            </form>
+
+            {/* Atalhos para 10 pessoas e turma anterior */}
+            <div className="flex flex-wrap gap-2">
+              {players.length < 10 && (
+                <button
+                  type="button"
+                  onClick={onFillToTen}
+                  className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-400/20"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Completar até 10 amigos
+                </button>
+              )}
+
+              {lastRosterIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onLoadLastRoster}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111726] px-3 py-2 text-xs font-semibold text-slate-200 hover:border-slate-500"
+                >
+                  <UserPlus className="h-3.5 w-3.5 text-sky-400" />
+                  Carregar última turma ({lastRosterIds.length})
+                </button>
+              )}
+            </div>
+
+            {/* Jogadores salvos de jogos anteriores */}
+            {availableSavedPlayers.length > 0 && (
+              <div className="rounded-2xl border border-slate-800 bg-[#111726] p-3.5">
+                <p className="text-xs font-semibold text-slate-300 mb-2">
+                  Salvos de jogos anteriores (toque para incluir)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {availableSavedPlayers.slice(0, 12).map((saved) => (
+                    <div
+                      key={saved.id}
+                      className="flex items-center gap-1.5 rounded-full border border-slate-700 bg-[#080B13] py-1 pl-1.5 pr-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onAddSavedPlayer(saved)}
+                        className="flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:text-amber-300"
+                      >
+                        <PlayerAvatarBadge avatar={saved.avatar} name={saved.name} size="xs" />
+                        <span>{saved.name}</span>
+                        <Plus className="h-3 w-3 text-amber-400" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSavedPlayer(saved.id)}
+                        className="ml-0.5 text-slate-500 hover:text-rose-400"
+                        aria-label={`Remover ${saved.name} dos salvos`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Lista de jogadores ativos */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span>Toque no avatar para escolher emoji ou tirar/usar foto</span>
+                <span className="font-semibold text-slate-200">{players.length} na roda</span>
+              </div>
+
+              {players.map((player, index) => (
+                <div
+                  key={player.id}
+                  data-testid={`player-row-${index}`}
+                  className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#111726] p-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpenAvatarPicker(player.id)}
+                    className="group relative shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    aria-label={`Alterar avatar de ${player.name}`}
+                  >
+                    <PlayerAvatarBadge avatar={player.avatar} name={player.name} size="md" />
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-slate-900 px-1.5 py-0.2 text-[9px] font-semibold text-amber-300 ring-1 ring-slate-700">
+                      editar
+                    </span>
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <input
+                      type="text"
+                      value={player.name}
+                      maxLength={24}
+                      onChange={(e) => onUpdatePlayerName(player.id, e.target.value)}
+                      aria-label={`Nome do jogador ${index + 1}`}
+                      className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm font-semibold text-white hover:border-slate-700 focus:border-amber-400 focus:bg-[#080B13] focus:outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onRemovePlayer(player.id)}
+                    disabled={players.length <= 1}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 disabled:opacity-30"
+                    aria-label={`Remover ${player.name}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'roles' && (
+          <section className="space-y-4" aria-label="Sets de personagens e equilíbrio">
+            {/* Presets Prontos */}
+            <div className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Sets Prontos Balanceados
+              </h2>
+              <div className="grid grid-cols-1 gap-2.5">
+                {ROLE_PRESETS.filter((p) => p.id !== 'personalizado').map((preset) => {
+                  const selected = presetId === preset.id;
+                  const cardCount = countDeckCards(preset.roles);
+                  const adaptedPreview =
+                    players.length !== cardCount
+                      ? countDeckCards(adaptPresetToPlayerCount(preset.id, players.length))
+                      : cardCount;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => onSelectPreset(preset.id)}
+                      className={`w-full rounded-2xl border p-3.5 text-left transition ${
+                        selected
+                          ? 'border-amber-400 bg-amber-400/10'
+                          : 'border-slate-800 bg-[#111726] hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-bold text-white">{preset.name}</span>
+                            {preset.highlightForTen && (
+                              <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                                Ideal p/ 10
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-400">{preset.subtitle}</p>
+                        </div>
+                        <span className="shrink-0 rounded-lg bg-[#080B13] px-2 py-1 text-[11px] font-semibold text-slate-300">
+                          {adaptedPreview} cartas
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-slate-300 leading-relaxed">
+                        {preset.description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Medidor de Equilíbrio */}
+            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Equilíbrio do Set
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    balance.verdict === 'equilibrado'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : balance.verdict === 'vila_forte'
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'bg-rose-500/20 text-rose-300'
+                  }`}
+                >
+                  {balance.verdict === 'equilibrado'
+                    ? 'Equilibrado'
+                    : balance.verdict === 'vila_forte'
+                      ? 'Vantagem da Vila'
+                      : 'Vantagem da Alcateia'}
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-gradient-to-r from-rose-500/60 via-emerald-500/70 to-sky-500/60 relative">
+                  <div
+                    className="absolute top-0 h-full w-2 -translate-x-1/2 rounded-full bg-white shadow"
+                    style={{ left: `${balanceMeterPercent}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-400">
+                  <span>Alcateia ({balance.wolfCount} lobos)</span>
+                  <span>Neutros ({balance.neutralCount})</span>
+                  <span>Vila ({balance.villageCount})</span>
+                </div>
+              </div>
+
+              {!countsMatch && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3">
+                  <p className="text-xs text-amber-200">
+                    Você tem <strong>{players.length}</strong> jogadores e{' '}
+                    <strong>{totalCards}</strong> cartas selecionadas.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onAutoAdaptDeck}
+                    className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1.5 text-xs font-bold text-slate-950"
+                  >
+                    Ajustar p/ {players.length}
+                  </button>
+                </div>
+              )}
+
+              {balance.warnings.map((warn) => (
+                <p
+                  key={warn}
+                  className="rounded-xl border border-rose-500/30 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+                >
+                  {warn}
+                </p>
+              ))}
+            </div>
+
+            {/* Customização dos 18 Personagens */}
+            <div className="space-y-4">
+              {FACTION_GROUPS.map((group) => {
+                const roles = ROLE_LIST.filter((r) => r.faction === group.faction);
+                return (
+                  <div key={group.faction} className="space-y-2">
+                    <h3 className={`text-xs font-bold uppercase tracking-wider ${group.badgeClass}`}>
+                      {group.title}
+                    </h3>
+                    <div className="space-y-2">
+                      {roles.map((role) => {
+                        const qty = deck[role.id] ?? 0;
+                        return (
+                          <div
+                            key={role.id}
+                            className={`flex items-center justify-between gap-3 rounded-2xl border p-3 transition ${
+                              qty > 0
+                                ? 'border-slate-700 bg-[#111726]'
+                                : 'border-slate-800/70 bg-[#0B0F1A]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#080B13] text-xl">
+                                {role.emoji}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-bold text-white truncate">
+                                    {role.name}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-slate-400">
+                                    {role.balanceWeight > 0
+                                      ? `+${role.balanceWeight}`
+                                      : role.balanceWeight}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-400 line-clamp-2">
+                                  {role.shortSummary}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={qty <= 0}
+                                onClick={() => onUpdateRoleCount(role.id, -1)}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-[#080B13] text-base font-bold text-slate-200 disabled:opacity-30"
+                                aria-label={`Diminuir ${role.name}`}
+                              >
+                                -
+                              </button>
+                              <span
+                                className="w-6 text-center text-sm font-bold text-white"
+                                data-testid={`role-count-${role.id}`}
+                              >
+                                {qty}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={qty >= role.maxCount}
+                                onClick={() => onUpdateRoleCount(role.id, 1)}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-[#080B13] text-base font-bold text-slate-200 disabled:opacity-30"
+                                aria-label={`Aumentar ${role.name}`}
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'audio' && (
+          <section className="space-y-4" aria-label="Configuração de mesa e narração por voz">
+            {/* Modo de condução */}
+            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-3">
+              <h2 className="text-sm font-bold text-white">Modo da Roda</h2>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onChangeMode('mesa_guiada')}
+                  className={`rounded-xl border p-3 text-left transition ${
+                    mode === 'mesa_guiada'
+                      ? 'border-amber-400 bg-amber-400/10'
+                      : 'border-slate-800 bg-[#080B13]'
+                  }`}
+                >
+                  <p className="text-sm font-bold text-white">
+                    Mesa Guiada (todos jogam, sem moderador)
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Cada jogador segura para revelar sua carta e o app narra os passos noturnos com cortina de privacidade.
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeMode('moderador')}
+                  className={`rounded-xl border p-3 text-left transition ${
+                    mode === 'moderador'
+                      ? 'border-amber-400 bg-amber-400/10'
+                      : 'border-slate-800 bg-[#080B13]'
+                  }`}
+                >
+                  <p className="text-sm font-bold text-white">
+                    Modo Moderador (1 mestre na mesa)
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    O moderador vê o painel direto e marca quem a alcateia/vidente/guardião apontar em silêncio.
+                  </p>
+                </button>
+              </div>
+
+              <div className="pt-1">
+                <p className="text-xs font-semibold text-slate-300 mb-2">Tempo padrão do debate</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {[180, 300, 420].map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => onChangeDebateSeconds(sec)}
+                      className={`min-h-11 rounded-xl border text-xs font-bold ${
+                        debateSeconds === sec
+                          ? 'border-amber-400 bg-amber-400/15 text-amber-300'
+                          : 'border-slate-700 bg-[#080B13] text-slate-300'
+                      }`}
+                    >
+                      {Math.round(sec / 60)} min
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Motor de Fala Local */}
+            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-white">Narrador com Modelo de Fala Local</h2>
+                  <p className="text-xs text-slate-400">
+                    Roda 100% no seu navegador com cache offline
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onTestNarrator}
+                  className="flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Testar Voz
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ['piper', 'IA Neural'],
+                    ['webspeech', 'Voz Nativa'],
+                    ['silent', 'Só Texto'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onChangeBackend(key)}
+                    className={`min-h-11 rounded-xl border px-2 text-xs font-bold ${
+                      narration.preferredBackend === key
+                        ? 'border-amber-400 bg-amber-400/15 text-amber-300'
+                        : 'border-slate-700 bg-[#080B13] text-slate-300'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {narration.preferredBackend === 'piper' && (
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-[#080B13] p-3">
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold text-slate-300">Modelo Piper PT-BR</p>
+                    <div className="grid grid-cols-1 gap-2">
+                      {(
+                        [
+                          {
+                            id: 'pt_BR-faber-medium' as PiperVoiceId,
+                            title: 'Faber Natural (Recomendada)',
+                            desc: 'Entonação natural para narração (~60 MB cache local)',
+                          },
+                          {
+                            id: 'pt_BR-edresson-low' as PiperVoiceId,
+                            title: 'Edresson Leve (Celular básico)',
+                            desc: 'Menor uso de memória RAM (~28 MB cache local)',
+                          },
+                        ] as const
+                      ).map((voice) => {
+                        const isSelected = narration.voiceId === voice.id;
+                        const isCached = narration.download.cachedVoices.includes(voice.id);
+                        return (
+                          <button
+                            key={voice.id}
+                            type="button"
+                            onClick={() => onChangePiperVoice(voice.id)}
+                            className={`rounded-xl border p-2.5 text-left ${
+                              isSelected
+                                ? 'border-amber-400 bg-amber-400/10'
+                                : 'border-slate-800 bg-[#111726]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-white">{voice.title}</span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  isCached
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : 'bg-slate-800 text-slate-400'
+                                }`}
+                              >
+                                {isCached ? 'Offline OK' : 'Não baixada'}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-slate-400">{voice.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {narration.download.status === 'downloading' ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-amber-300">
+                        <span className="flex items-center gap-1.5">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Baixando modelo neural para uso offline...
+                        </span>
+                        <span>{narration.download.progress}%</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          className="h-full bg-amber-400 transition-all"
+                          style={{ width: `${narration.download.progress}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : narration.download.cachedVoices.includes(narration.voiceId) ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-emerald-300">
+                        Modelo neural salvo no aparelho e pronto para uso offline.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onRemovePiperVoice(narration.voiceId)}
+                        className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-rose-400 hover:text-rose-300"
+                      >
+                        Limpar cache
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onDownloadPiperVoice(narration.voiceId)}
+                      className="flex w-full min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 hover:bg-amber-400/25"
+                    >
+                      <Download className="h-4 w-4" />
+                      Baixar voz {narration.voiceId} para rodar offline
+                    </button>
+                  )}
+
+                  {narration.download.errorMessage && (
+                    <p className="text-xs text-rose-300">
+                      {narration.download.errorMessage} (Enquanto isso, a Voz Nativa funciona automaticamente.)
+                    </p>
+                  )}
+
+                  {!narration.download.cachedVoices.includes(narration.voiceId) && (
+                    <p className="text-[11px] text-slate-400">
+                      Sem baixar ainda? Sem problemas — a partida usa a Voz Nativa do aparelho automaticamente como fallback.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Ambiente e SFX */}
+              <div className="space-y-3 pt-1">
+                <label className="block">
+                  <div className="flex items-center justify-between text-xs text-slate-300 mb-1">
+                    <span>Som ambiente noturno (ajuda a mascarar ruídos na roda)</span>
+                    <span>{Math.round(narration.ambienceVolume * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(narration.ambienceVolume * 100)}
+                    onChange={(e) => onChangeAmbienceVolume(Number(e.target.value) / 100)}
+                    className="w-full accent-amber-400"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#080B13] px-3 py-2.5 text-xs text-slate-200">
+                  <span>Efeitos sonoros (uivo, sino do amanhecer, eliminação)</span>
+                  <input
+                    type="checkbox"
+                    checked={narration.sfxEnabled}
+                    onChange={(e) => onToggleSfx(e.target.checked)}
+                    className="h-4 w-4 accent-amber-400"
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* Rodapé fixo para iniciar partida */}
+      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#080B13]/95 px-4 py-3 backdrop-blur pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-white truncate">
+              {players.length} jogadores • {totalCards} cartas
+            </p>
+            <p className="text-[11px] text-slate-400 truncate">
+              {countsMatch
+                ? `${balance.wolfCount} lobos • ${balance.villageCount} vila • ${balance.neutralCount} neutros`
+                : 'Ajuste os papéis para igualar os jogadores'}
+            </p>
+          </div>
+
+          {!countsMatch && players.length >= 4 ? (
+            <button
+              type="button"
+              onClick={onAutoAdaptDeck}
+              className="min-h-12 shrink-0 rounded-xl border border-amber-400 bg-amber-400/15 px-4 text-xs font-bold text-amber-300"
+            >
+              Ajustar & Iniciar
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={onStartMatch}
+              data-testid="start-match-btn"
+              className="min-h-12 shrink-0 rounded-xl bg-amber-400 px-5 text-sm font-extrabold text-slate-950 shadow-lg hover:bg-amber-300 disabled:opacity-40"
+            >
+              Iniciar Partida
+            </button>
+          )}
+        </div>
+      </footer>
+    </div>
+  );
+}

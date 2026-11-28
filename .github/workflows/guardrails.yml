@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    name: Verificação e Guardrails
+    name: Verificação, Arquitetura, Testes e Build
     runs-on: ubuntu-latest
     steps:
       - name: Baixar repositório
@@ -23,5 +23,40 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
       - name: Executar verify.sh (--ci)
         run: ./scripts/verify.sh --ci
+
+  e2e:
+    name: Testes E2E (Playwright Mobile + Desktop)
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Build de preview
+        run: npm run build
+
+      - name: Executar suíte E2E
+        run: npm run test:e2e

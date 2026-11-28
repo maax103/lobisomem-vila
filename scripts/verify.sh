@@ -12,10 +12,10 @@ set -euo pipefail
 # CONFIGURAÇÃO DO PROJETO (preencher ao instanciar o template)
 # Deixe vazio ("") para etapas ainda não configuradas.
 # ==============================================================================
-CMD_LINT="${CMD_LINT:-}"
-CMD_TYPECHECK="${CMD_TYPECHECK:-}"
-CMD_TEST="${CMD_TEST:-}"
-CMD_BUILD="${CMD_BUILD:-}"
+CMD_LINT="${CMD_LINT:-npm run lint}"
+CMD_TYPECHECK="${CMD_TYPECHECK:-npm run typecheck}"
+CMD_TEST="${CMD_TEST:-npm test}"
+CMD_BUILD="${CMD_BUILD:-npm run build}"
 AGENTS_MAX_LINES="${AGENTS_MAX_LINES:-100}"
 
 MODE="default"
