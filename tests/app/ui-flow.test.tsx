@@ -13,7 +13,7 @@ describe('Fluxo completo da interface mobile-first', () => {
     render(<App />);
 
     // Deve começar com 10 jogadores padrão e 10 cartas no preset Clássico 10
-    expect(screen.getByText('10 jogadores • 10 cartas')).toBeInTheDocument();
+    expect(screen.getByText(/10 jogadores\s*[•·]\s*10 cartas/)).toBeInTheDocument();
 
     // Abre picker de avatar do 1º jogador e troca emoji
     await user.click(screen.getByRole('button', { name: /Alterar avatar de Ana/i }));

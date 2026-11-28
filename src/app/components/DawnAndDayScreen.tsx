@@ -44,7 +44,7 @@ function HunterRevengeView({
   const hunter = state.players.find((p) => p.id === hunterId);
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between px-4 py-4">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <NarratorBar
         narration={narration}
         onRepeat={onRepeatNarration}
@@ -138,7 +138,7 @@ function DayDebateView({
   }, [timerRunning, onDebateThirtySecondsLeft]);
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between px-4 py-4">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="space-y-3">
         <NarratorBar
           narration={narration}
@@ -147,13 +147,13 @@ function DayDebateView({
           onCycleRate={onCycleRate}
         />
         <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
+          <span className="text-xs font-bold uppercase tracking-wider text-amber-300 tabular-nums">
             Dia {state.round} • Debate
           </span>
           <button
             type="button"
             onClick={onOpenEncyclopedia}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-[#111726] px-2.5 py-1 text-xs font-semibold text-slate-200"
+            className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111726] px-2.5 py-1.5 text-xs font-semibold text-slate-200"
           >
             <BookOpen className="h-3.5 w-3.5 text-amber-400" />
             Regras / Papéis
@@ -161,24 +161,24 @@ function DayDebateView({
         </div>
       </div>
 
-      <div className="my-4 flex-1 space-y-4">
-        <div className="rounded-3xl border border-slate-800 bg-[#111726] p-5 text-center">
+      <div className="flex-1 space-y-4">
+        <div className="rounded-3xl border border-slate-800 bg-[#111726] p-6 text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Tempo de discussão
           </p>
           <div
-            className={`mt-1 font-mono text-6xl font-black tracking-tight ${
+            className={`mt-2 font-mono text-6xl font-black tracking-tight tabular-nums ${
               secondsLeft <= 30 ? 'text-rose-400' : 'text-white'
             }`}
             data-testid="debate-timer"
           >
             {formatTimer(secondsLeft)}
           </div>
-          <div className="mt-4 flex items-center justify-center gap-2">
+          <div className="mt-5 flex items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => setSecondsLeft((s) => Math.max(0, s - 30))}
-              className="rounded-xl border border-slate-700 bg-[#080B13] px-3 py-2 text-xs font-bold text-slate-200"
+              className="rounded-xl border border-slate-700 bg-[#080B13] px-3.5 py-2 text-xs font-bold text-slate-200 tabular-nums"
             >
               -30s
             </button>
@@ -193,22 +193,22 @@ function DayDebateView({
             <button
               type="button"
               onClick={() => setSecondsLeft((s) => s + 60)}
-              className="flex items-center gap-1 rounded-xl border border-slate-700 bg-[#080B13] px-3 py-2 text-xs font-bold text-slate-200"
+              className="flex items-center gap-1 rounded-xl border border-slate-700 bg-[#080B13] px-3.5 py-2 text-xs font-bold text-slate-200 tabular-nums"
             >
               <Plus className="h-3.5 w-3.5" />1 min
             </button>
           </div>
         </div>
 
-        <div className="space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="space-y-2.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 px-0.5 tabular-nums">
             Sobreviventes ({alivePlayers.length}/{state.players.length})
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {state.players.map((p) => (
               <div
                 key={p.id}
-                className={`flex items-center gap-2 rounded-2xl border p-2 ${
+                className={`flex items-center gap-2.5 rounded-2xl border p-3 ${
                   p.alive
                     ? 'border-slate-800 bg-[#111726]'
                     : 'border-slate-800/40 bg-[#080B13] opacity-55'
@@ -283,7 +283,7 @@ function DayVoteView({
   const effectiveTarget = voteMode === 'direct' ? selectedVoteTarget : ballotTally.leaderId;
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between px-4 py-4">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="space-y-3">
         <NarratorBar
           narration={narration}
@@ -293,12 +293,15 @@ function DayVoteView({
         />
 
         <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4">
-          <h1 className="text-lg font-black text-white">Votação da Vila — Dia {state.round}</h1>
-          <p className="mt-0.5 text-xs text-slate-400">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400 tabular-nums">
+            Dia {state.round}
+          </p>
+          <h1 className="mt-0.5 text-xl font-black text-white">Votação da Vila</h1>
+          <p className="mt-1 text-xs text-slate-400 leading-relaxed">
             Escolha quem será eliminado pela roda ou pule a votação caso haja empate/acordo.
           </p>
 
-          <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl bg-[#080B13] p-1">
+          <div className="mt-3.5 grid grid-cols-2 gap-1.5 rounded-xl bg-[#080B13] p-1">
             <button
               type="button"
               onClick={() => setVoteMode('direct')}
@@ -321,9 +324,9 @@ function DayVoteView({
         </div>
       </div>
 
-      <div className="my-4 flex-1 space-y-2.5 overflow-y-auto">
+      <div className="flex-1 space-y-2.5 overflow-y-auto">
         {voteMode === 'direct' ? (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {alivePlayers.map((p) => {
               const picked = selectedVoteTarget === p.id;
               return (
@@ -398,7 +401,7 @@ function DayVoteView({
         )}
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2.5 pt-1">
         <button
           type="button"
           disabled={!effectiveTarget || (voteMode === 'ballot' && ballotTally.tied)}
@@ -476,7 +479,7 @@ export function DawnAndDayScreen(props: DawnAndDayScreenProps) {
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between px-4 py-4">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <NarratorBar
         narration={narration}
         onRepeat={onRepeatNarration}

@@ -47,7 +47,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
 
     // Envia uma foto para o avatar da Ana e garante salvamento
     await page.getByRole('button', { name: 'Alterar avatar de Ana' }).click();
-    await page.getByRole('button', { name: 'Foto / Câmera' }).click();
+    await page.getByRole('button', { name: 'Câmera' }).click();
     await page.getByTestId('avatar-file-input').setInputFiles({
       name: 'ana-selfie.png',
       mimeType: 'image/png',

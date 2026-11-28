@@ -45,7 +45,8 @@ export function RoleEncyclopediaModal({ isOpen, onClose }: RoleEncyclopediaModal
       aria-modal="true"
       aria-label="Guia completo dos 18 personagens"
     >
-      <div className="flex w-full max-w-lg flex-col rounded-t-3xl sm:rounded-2xl border border-slate-700/80 bg-[#111726] max-h-[88dvh]">
+      <div className="flex w-full max-w-lg flex-col rounded-t-3xl sm:rounded-2xl border border-slate-700/80 bg-[#111726] max-h-[88dvh] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-slate-700 sm:hidden" />
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <BookOpen className="h-5 w-5 text-amber-400" />
@@ -101,11 +102,11 @@ export function RoleEncyclopediaModal({ isOpen, onClose }: RoleEncyclopediaModal
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {filteredRoles.map((role) => (
             <div
               key={role.id}
-              className="rounded-2xl border border-slate-800 bg-[#080B13] p-3.5 space-y-1.5"
+              className="rounded-2xl border border-slate-800 bg-[#080B13] p-4 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">

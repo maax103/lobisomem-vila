@@ -3,6 +3,7 @@ import {
   BookOpen,
   Download,
   Loader2,
+  Pencil,
   Play,
   Plus,
   Scale,
@@ -139,26 +140,30 @@ export function SetupScreen(props: SetupScreenProps) {
   return (
     <div className="flex min-h-dvh flex-col pb-28">
       {/* Cabeçalho */}
-      <header className="border-b border-slate-800/80 bg-[#0D121F]/95 px-4 pt-4 pb-3 backdrop-blur">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xl sm:text-2xl shrink-0" role="img" aria-hidden="true">
-                🐺
-              </span>
-              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">
+      <header className="border-b border-slate-800/80 bg-[#0D121F]/95 px-4 pt-5 pb-3.5 backdrop-blur">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-xl ring-1 ring-amber-400/30"
+              role="img"
+              aria-hidden="true"
+            >
+              🐺
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-base font-extrabold leading-tight tracking-tight text-white truncate">
                 Lobisomem da Vila
               </h1>
+              <p className="mt-0.5 text-[11px] text-slate-400 truncate">
+                Roda presencial • 18 papéis • IA local
+              </p>
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-              Roda presencial • 18 papéis • Narração IA
-            </p>
           </div>
 
           <button
             type="button"
             onClick={onOpenEncyclopedia}
-            className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111726] px-2.5 py-2 text-xs font-semibold text-amber-300 hover:border-amber-400/50"
+            className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111726] px-3 py-2 text-xs font-semibold text-amber-300 hover:border-amber-400/50"
           >
             <BookOpen className="h-4 w-4 shrink-0" />
             18 Papéis
@@ -166,11 +171,14 @@ export function SetupScreen(props: SetupScreenProps) {
         </div>
 
         {/* Abas principais */}
-        <nav className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-[#080B13] p-1" aria-label="Configuração da partida">
+        <nav
+          className="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-800/80 bg-[#080B13] p-1.5"
+          aria-label="Configuração da partida"
+        >
           <button
             type="button"
             onClick={() => setActiveTab('players')}
-            className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-2.5 text-[11px] font-bold whitespace-nowrap transition ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-bold whitespace-nowrap tabular-nums transition ${
               activeTab === 'players'
                 ? 'bg-amber-400 text-slate-950'
                 : 'text-slate-300 hover:bg-slate-800/70'
@@ -182,7 +190,7 @@ export function SetupScreen(props: SetupScreenProps) {
           <button
             type="button"
             onClick={() => setActiveTab('roles')}
-            className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-2.5 text-[11px] font-bold whitespace-nowrap transition ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-bold whitespace-nowrap tabular-nums transition ${
               activeTab === 'roles'
                 ? 'bg-amber-400 text-slate-950'
                 : 'text-slate-300 hover:bg-slate-800/70'
@@ -194,7 +202,7 @@ export function SetupScreen(props: SetupScreenProps) {
           <button
             type="button"
             onClick={() => setActiveTab('audio')}
-            className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-2.5 text-[11px] font-bold whitespace-nowrap transition ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-bold whitespace-nowrap tabular-nums transition ${
               activeTab === 'audio'
                 ? 'bg-amber-400 text-slate-950'
                 : 'text-slate-300 hover:bg-slate-800/70'
@@ -206,23 +214,23 @@ export function SetupScreen(props: SetupScreenProps) {
         </nav>
       </header>
 
-      <main className="flex-1 space-y-4 px-4 py-4">
+      <main className="flex-1 space-y-5 px-4 pt-5 pb-32">
         {activeTab === 'players' && (
           <section className="space-y-4" aria-label="Jogadores da roda">
             {/* Adicionar novo jogador */}
-            <form onSubmit={handleAddSubmit} className="flex w-full gap-2">
+            <form onSubmit={handleAddSubmit} className="flex w-full items-center gap-2.5">
               <input
                 type="text"
                 value={newPlayerName}
                 onChange={(e) => setNewPlayerName(e.target.value)}
                 placeholder="Nome do amigo (ex: Ana)"
                 maxLength={24}
-                className="min-h-12 min-w-0 w-full flex-1 rounded-xl border border-slate-700 bg-[#111726] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                className="min-h-12 min-w-0 w-full flex-1 rounded-2xl border border-slate-700 bg-[#111726] px-4 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!newPlayerName.trim()}
-                className="flex min-h-12 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 text-sm font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-40"
+                className="flex min-h-12 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-2xl bg-amber-400 px-4 text-sm font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-40"
               >
                 <Plus className="h-4 w-4 shrink-0" />
                 Adicionar
@@ -290,17 +298,19 @@ export function SetupScreen(props: SetupScreenProps) {
             )}
 
             {/* Lista de jogadores ativos */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>Toque no avatar para escolher emoji ou tirar/usar foto</span>
-                <span className="font-semibold text-slate-200">{players.length} na roda</span>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-3 px-0.5 text-xs text-slate-400">
+                <span>Toque no avatar para escolher emoji ou foto</span>
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-800/90 px-2.5 py-1 text-[11px] font-bold text-amber-300 tabular-nums">
+                  {players.length} na roda
+                </span>
               </div>
 
               {players.map((player, index) => (
                 <div
                   key={player.id}
                   data-testid={`player-row-${index}`}
-                  className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#111726] p-2.5"
+                  className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#111726] px-3.5 py-3"
                 >
                   <button
                     type="button"
@@ -309,8 +319,11 @@ export function SetupScreen(props: SetupScreenProps) {
                     aria-label={`Alterar avatar de ${player.name}`}
                   >
                     <PlayerAvatarBadge avatar={player.avatar} name={player.name} size="md" />
-                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-slate-900 px-1.5 py-0.2 text-[9px] font-semibold text-amber-300 ring-1 ring-slate-700">
-                      editar
+                    <span
+                      className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 ring-2 ring-[#111726]"
+                      aria-hidden="true"
+                    >
+                      <Pencil className="h-2.5 w-2.5" />
                     </span>
                   </button>
 
@@ -341,13 +354,13 @@ export function SetupScreen(props: SetupScreenProps) {
         )}
 
         {activeTab === 'roles' && (
-          <section className="space-y-4" aria-label="Sets de personagens e equilíbrio">
+          <section className="space-y-5" aria-label="Sets de personagens e equilíbrio">
             {/* Presets Prontos */}
-            <div className="space-y-2">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <div className="space-y-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-0.5">
                 Sets Prontos Balanceados
               </h2>
-              <div className="grid grid-cols-1 gap-2.5">
+              <div className="grid grid-cols-1 gap-3">
                 {ROLE_PRESETS.filter((p) => p.id !== 'personalizado').map((preset) => {
                   const selected = presetId === preset.id;
                   const cardCount = countDeckCards(preset.roles);
@@ -360,15 +373,15 @@ export function SetupScreen(props: SetupScreenProps) {
                       key={preset.id}
                       type="button"
                       onClick={() => onSelectPreset(preset.id)}
-                      className={`w-full rounded-2xl border p-3.5 text-left transition ${
+                      className={`w-full rounded-2xl border p-4 text-left space-y-2.5 transition ${
                         selected
                           ? 'border-amber-400 bg-amber-400/10'
                           : 'border-slate-800 bg-[#111726] hover:border-slate-600'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-bold text-white">{preset.name}</span>
                             {preset.highlightForTen && (
                               <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
@@ -376,13 +389,13 @@ export function SetupScreen(props: SetupScreenProps) {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-400">{preset.subtitle}</p>
+                          <p className="mt-1 text-xs text-slate-400">{preset.subtitle}</p>
                         </div>
-                        <span className="shrink-0 rounded-lg bg-[#080B13] px-2 py-1 text-[11px] font-semibold text-slate-300">
+                        <span className="shrink-0 whitespace-nowrap rounded-xl bg-[#080B13] px-2.5 py-1 text-[11px] font-semibold text-slate-300 tabular-nums">
                           {adaptedPreview} cartas
                         </span>
                       </div>
-                      <p className="mt-2 text-xs text-slate-300 leading-relaxed">
+                      <p className="text-xs text-slate-300 leading-relaxed">
                         {preset.description}
                       </p>
                     </button>
@@ -392,7 +405,7 @@ export function SetupScreen(props: SetupScreenProps) {
             </div>
 
             {/* Medidor de Equilíbrio */}
-            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-3">
+            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-3.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Equilíbrio do Set
@@ -455,21 +468,21 @@ export function SetupScreen(props: SetupScreenProps) {
             </div>
 
             {/* Customização dos 18 Personagens */}
-            <div className="space-y-4">
+            <div className="space-y-5">
               {FACTION_GROUPS.map((group) => {
                 const roles = ROLE_LIST.filter((r) => r.faction === group.faction);
                 return (
-                  <div key={group.faction} className="space-y-2">
-                    <h3 className={`text-xs font-bold uppercase tracking-wider ${group.badgeClass}`}>
+                  <div key={group.faction} className="space-y-2.5">
+                    <h3 className={`text-xs font-bold uppercase tracking-wider px-0.5 ${group.badgeClass}`}>
                       {group.title}
                     </h3>
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
                       {roles.map((role) => {
                         const qty = deck[role.id] ?? 0;
                         return (
                           <div
                             key={role.id}
-                            className={`flex items-center justify-between gap-3 rounded-2xl border p-3 transition ${
+                            className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
                               qty > 0
                                 ? 'border-slate-700 bg-[#111726]'
                                 : 'border-slate-800/70 bg-[#0B0F1A]'
@@ -484,13 +497,13 @@ export function SetupScreen(props: SetupScreenProps) {
                                   <span className="text-sm font-bold text-white truncate">
                                     {role.name}
                                   </span>
-                                  <span className="text-[10px] font-mono text-slate-400">
+                                  <span className="text-[10px] font-mono text-slate-400 tabular-nums">
                                     {role.balanceWeight > 0
                                       ? `+${role.balanceWeight}`
                                       : role.balanceWeight}
                                   </span>
                                 </div>
-                                <p className="text-xs text-slate-400 line-clamp-2">
+                                <p className="mt-0.5 text-xs text-slate-400 line-clamp-2 leading-relaxed">
                                   {role.shortSummary}
                                 </p>
                               </div>
@@ -501,13 +514,13 @@ export function SetupScreen(props: SetupScreenProps) {
                                 type="button"
                                 disabled={qty <= 0}
                                 onClick={() => onUpdateRoleCount(role.id, -1)}
-                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-[#080B13] text-base font-bold text-slate-200 disabled:opacity-30"
+                                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-[#080B13] text-base font-bold text-slate-200 disabled:opacity-30"
                                 aria-label={`Diminuir ${role.name}`}
                               >
                                 -
                               </button>
                               <span
-                                className="w-6 text-center text-sm font-bold text-white"
+                                className="w-6 text-center text-sm font-bold text-white tabular-nums"
                                 data-testid={`role-count-${role.id}`}
                               >
                                 {qty}
@@ -516,7 +529,7 @@ export function SetupScreen(props: SetupScreenProps) {
                                 type="button"
                                 disabled={qty >= role.maxCount}
                                 onClick={() => onUpdateRoleCount(role.id, 1)}
-                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-[#080B13] text-base font-bold text-slate-200 disabled:opacity-30"
+                                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-[#080B13] text-base font-bold text-slate-200 disabled:opacity-30"
                                 aria-label={`Aumentar ${role.name}`}
                               >
                                 +
@@ -534,15 +547,15 @@ export function SetupScreen(props: SetupScreenProps) {
         )}
 
         {activeTab === 'audio' && (
-          <section className="space-y-4" aria-label="Configuração de mesa e narração por voz">
+          <section className="space-y-5" aria-label="Configuração de mesa e narração por voz">
             {/* Modo de condução */}
-            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-3">
+            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-3.5">
               <h2 className="text-sm font-bold text-white">Modo da Roda</h2>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid grid-cols-1 gap-2.5">
                 <button
                   type="button"
                   onClick={() => onChangeMode('mesa_guiada')}
-                  className={`rounded-xl border p-3 text-left transition ${
+                  className={`rounded-xl border p-3.5 text-left transition ${
                     mode === 'mesa_guiada'
                       ? 'border-amber-400 bg-amber-400/10'
                       : 'border-slate-800 bg-[#080B13]'
@@ -551,14 +564,14 @@ export function SetupScreen(props: SetupScreenProps) {
                   <p className="text-sm font-bold text-white">
                     Mesa Guiada (todos jogam, sem moderador)
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-slate-400 leading-relaxed">
                     Cada jogador segura para revelar sua carta e o app narra os passos noturnos com cortina de privacidade.
                   </p>
                 </button>
                 <button
                   type="button"
                   onClick={() => onChangeMode('moderador')}
-                  className={`rounded-xl border p-3 text-left transition ${
+                  className={`rounded-xl border p-3.5 text-left transition ${
                     mode === 'moderador'
                       ? 'border-amber-400 bg-amber-400/10'
                       : 'border-slate-800 bg-[#080B13]'
@@ -567,7 +580,7 @@ export function SetupScreen(props: SetupScreenProps) {
                   <p className="text-sm font-bold text-white">
                     Modo Moderador (1 mestre na mesa)
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-slate-400 leading-relaxed">
                     O moderador vê o painel direto e marca quem a alcateia/vidente/guardião apontar em silêncio.
                   </p>
                 </button>
@@ -581,7 +594,7 @@ export function SetupScreen(props: SetupScreenProps) {
                       key={sec}
                       type="button"
                       onClick={() => onChangeDebateSeconds(sec)}
-                      className={`min-h-11 rounded-xl border text-xs font-bold ${
+                      className={`min-h-11 rounded-xl border text-xs font-bold tabular-nums ${
                         debateSeconds === sec
                           ? 'border-amber-400 bg-amber-400/15 text-amber-300'
                           : 'border-slate-700 bg-[#080B13] text-slate-300'
@@ -595,20 +608,20 @@ export function SetupScreen(props: SetupScreenProps) {
             </div>
 
             {/* Motor de Fala Local */}
-            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
+            <div className="rounded-2xl border border-slate-800 bg-[#111726] p-4 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <h2 className="text-sm font-bold text-white">Narrador com Modelo de Fala Local</h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="mt-0.5 text-xs text-slate-400">
                     Roda 100% no seu navegador com cache offline
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={onTestNarrator}
-                  className="flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                  className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
                 >
-                  <Play className="h-3.5 w-3.5" />
+                  <Play className="h-3.5 w-3.5 shrink-0" />
                   Testar Voz
                 </button>
               </div>
@@ -774,15 +787,15 @@ export function SetupScreen(props: SetupScreenProps) {
       </main>
 
       {/* Rodapé fixo para iniciar partida */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#080B13]/95 px-3.5 py-3 backdrop-blur pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-2.5">
+      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#080B13]/95 px-4 py-3.5 backdrop-blur pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-white truncate">
-              {players.length} jogadores • {totalCards} cartas
+            <p className="text-xs font-bold text-white truncate tabular-nums">
+              {players.length} jogadores · {totalCards} cartas
             </p>
-            <p className="text-[11px] text-slate-400 truncate">
+            <p className="mt-0.5 text-[11px] text-slate-400 truncate tabular-nums">
               {countsMatch
-                ? `${balance.wolfCount} lobos • ${balance.villageCount} vila • ${balance.neutralCount} neutros`
+                ? `${balance.wolfCount} lobos · ${balance.villageCount} vila · ${balance.neutralCount} neutros`
                 : 'Ajuste os papéis para igualar os jogadores'}
             </p>
           </div>
@@ -791,7 +804,7 @@ export function SetupScreen(props: SetupScreenProps) {
             <button
               type="button"
               onClick={onAutoAdaptDeck}
-              className="min-h-11 shrink-0 whitespace-nowrap rounded-xl border border-amber-400 bg-amber-400/15 px-3.5 text-xs font-bold text-amber-300"
+              className="min-h-12 shrink-0 whitespace-nowrap rounded-2xl border border-amber-400 bg-amber-400/15 px-4 text-xs font-bold text-amber-300"
             >
               Ajustar & Iniciar
             </button>
@@ -801,7 +814,7 @@ export function SetupScreen(props: SetupScreenProps) {
               disabled={!canStart}
               onClick={onStartMatch}
               data-testid="start-match-btn"
-              className="min-h-11 shrink-0 whitespace-nowrap rounded-xl bg-amber-400 px-4 text-xs sm:text-sm font-extrabold text-slate-950 shadow-lg hover:bg-amber-300 disabled:opacity-40"
+              className="min-h-12 shrink-0 whitespace-nowrap rounded-2xl bg-amber-400 px-5 text-sm font-extrabold text-slate-950 shadow-lg hover:bg-amber-300 disabled:opacity-40"
             >
               Iniciar Partida
             </button>

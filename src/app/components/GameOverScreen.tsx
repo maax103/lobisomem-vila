@@ -28,7 +28,7 @@ export function GameOverScreen({
   const winnerSet = new Set(winner?.winnerPlayerIds ?? []);
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between px-4 py-4 space-y-4">
+    <div className="flex min-h-dvh flex-col justify-between gap-5 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <NarratorBar
         narration={narration}
         onRepeat={onRepeatNarration}
@@ -38,18 +38,18 @@ export function GameOverScreen({
 
       <div className="rounded-3xl border border-amber-400/50 bg-gradient-to-b from-amber-500/20 to-[#111726] p-6 text-center shadow-xl">
         <Trophy className="mx-auto h-12 w-12 text-amber-300" />
-        <h1 className="mt-2 text-2xl font-black text-white" data-testid="winner-title">
+        <h1 className="mt-2.5 text-2xl font-black text-white" data-testid="winner-title">
           {winner?.title ?? 'Fim de Partida'}
         </h1>
         <p className="mt-2 text-xs text-slate-200 leading-relaxed">{winner?.reason}</p>
       </div>
 
       {/* Revelação de todos os papéis */}
-      <div className="space-y-2">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+      <div className="space-y-2.5">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-0.5">
           Papéis Revelados
         </h2>
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {state.players.map((p) => {
             const initDef = getRoleDefinition(p.initialRole);
             const curDef = getRoleDefinition(p.currentRole);
@@ -59,7 +59,7 @@ export function GameOverScreen({
             return (
               <div
                 key={p.id}
-                className={`flex items-center justify-between gap-2 rounded-2xl border p-3 ${
+                className={`flex items-center justify-between gap-2.5 rounded-2xl border p-3.5 ${
                   won
                     ? 'border-amber-400/40 bg-amber-400/10'
                     : 'border-slate-800 bg-[#111726]'

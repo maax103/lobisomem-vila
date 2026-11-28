@@ -38,20 +38,20 @@ export function RoleRevealScreen({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between px-4 py-5">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+    <div className="flex min-h-dvh flex-col justify-between gap-5 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
             Distribuição Secreta
           </span>
-          <h1 className="text-lg font-extrabold text-white">
+          <h1 className="mt-0.5 text-lg font-extrabold text-white tabular-nums">
             Jogador {Math.min(state.revealIndex + 1, state.players.length)} de {state.players.length}
           </h1>
         </div>
         <button
           type="button"
           onClick={onCancelMatch}
-          className="rounded-xl border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+          className="shrink-0 whitespace-nowrap rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
         >
           Voltar
         </button>
@@ -102,7 +102,7 @@ export function RoleRevealScreen({
       )}
 
       {/* Cartão central do jogador da vez */}
-      <div className="my-4 flex flex-1 flex-col items-center justify-center">
+      <div className="flex flex-1 flex-col items-center justify-center">
         <div className="w-full rounded-3xl border border-slate-800 bg-[#111726] p-6 text-center shadow-2xl">
           <div className="flex flex-col items-center">
             <PlayerAvatarBadge avatar={player.avatar} name={player.name} size="xl" />
@@ -182,7 +182,7 @@ export function RoleRevealScreen({
         type="button"
         onClick={handleNext}
         data-testid="confirm-reveal-next-btn"
-        className="w-full min-h-14 rounded-2xl border border-slate-700 bg-[#111726] px-4 text-sm font-bold text-white hover:border-amber-400"
+        className="w-full min-h-14 rounded-2xl border border-slate-700 bg-[#111726] px-5 py-3.5 text-sm font-bold leading-snug text-white hover:border-amber-400"
       >
         {state.revealIndex + 1 >= state.players.length
           ? 'Todos viram! Começar Noite 1'

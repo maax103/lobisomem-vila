@@ -247,7 +247,7 @@ function NightStepContent({
           currentStep.step === 'vidente' ||
           currentStep.step === 'lider_culto') && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {alivePlayers.map((p) => {
                 const isGuardianBlocked =
                   currentStep.step === 'guardiao' && state.lastGuardianTargetId === p.id;
@@ -263,7 +263,7 @@ function NightStepContent({
                     disabled={disabled}
                     onClick={() => toggleTarget(p.id, currentStep.requiresTargetCount)}
                     data-testid={`night-target-${p.id}`}
-                    className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left transition ${
+                    className={`flex items-center gap-2.5 rounded-2xl border p-3 text-left transition ${
                       isSelected
                         ? 'border-amber-400 bg-amber-400/15'
                         : disabled
@@ -370,7 +370,7 @@ function NightStepContent({
                 }
               }}
               data-testid="confirm-night-step-btn"
-              className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-extrabold text-slate-950 disabled:opacity-40"
+              className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3.5 text-sm font-extrabold text-slate-950 disabled:opacity-40"
             >
               <Check className="h-4 w-4" />
               Confirmar e fechar os olhos
@@ -395,7 +395,7 @@ export function NightScreen({
 
   if (state.phase === 'night_intro') {
     return (
-      <div className="flex min-h-dvh flex-col justify-between bg-[#05070D] px-4 py-5">
+      <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <NarratorBar
           narration={narration}
           onRepeat={onRepeatNarration}
@@ -432,7 +432,7 @@ export function NightScreen({
   if (!currentStep) return null;
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between bg-[#05070D] px-4 py-4">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="space-y-3">
         <NarratorBar
           narration={narration}
@@ -441,7 +441,7 @@ export function NightScreen({
           onCycleRate={onCycleRate}
         />
 
-        <div className="flex items-center justify-between px-1 text-xs text-slate-400">
+        <div className="flex items-center justify-between px-1 text-xs text-slate-400 tabular-nums">
           <span>Noite {state.round}</span>
           <span>
             Passo {state.nightStepIndex + 1} de {state.nightQueue.length}

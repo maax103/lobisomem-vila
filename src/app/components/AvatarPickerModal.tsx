@@ -133,7 +133,8 @@ export function AvatarPickerModal({
       aria-modal="true"
       aria-label={`Escolher avatar de ${playerName}`}
     >
-      <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-700/80 bg-[#111726] p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-700/80 bg-[#111726] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-700 sm:hidden" />
         <div className="flex items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3 min-w-0">
             <PlayerAvatarBadge
@@ -147,7 +148,7 @@ export function AvatarPickerModal({
             />
             <div className="min-w-0">
               <h2 className="text-base font-bold text-white truncate">Avatar de {playerName}</h2>
-              <p className="text-xs text-slate-400">Escolha emoji, tire foto ou reutilize salva</p>
+              <p className="mt-0.5 text-xs text-slate-400">Escolha emoji, tire foto ou reutilize salva</p>
             </div>
           </div>
           <button
@@ -156,7 +157,7 @@ export function AvatarPickerModal({
               stopCameraStream();
               onClose();
             }}
-            className="rounded-full p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 rounded-full p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
             aria-label="Fechar modal de avatar"
           >
             <X className="h-5 w-5" />
@@ -164,29 +165,29 @@ export function AvatarPickerModal({
         </div>
 
         {/* Abas */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#080B13] p-1 mb-4">
+        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-800/80 bg-[#080B13] p-1.5 mb-5">
           <button
             type="button"
             onClick={() => {
               stopCameraStream();
               setTab('emoji');
             }}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold whitespace-nowrap transition ${
               tab === 'emoji' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-slate-800/70'
             }`}
           >
-            <Smile className="h-4 w-4" />
+            <Smile className="h-4 w-4 shrink-0" />
             Emoji
           </button>
           <button
             type="button"
             onClick={() => setTab('camera')}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold whitespace-nowrap transition ${
               tab === 'camera' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-slate-800/70'
             }`}
           >
-            <Camera className="h-4 w-4" />
-            Foto / Câmera
+            <Camera className="h-4 w-4 shrink-0" />
+            Câmera
           </button>
           <button
             type="button"
@@ -194,20 +195,20 @@ export function AvatarPickerModal({
               stopCameraStream();
               setTab('saved');
             }}
-            className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold whitespace-nowrap tabular-nums transition ${
               tab === 'saved' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-slate-800/70'
             }`}
           >
-            <ImagePlus className="h-4 w-4" />
+            <ImagePlus className="h-4 w-4 shrink-0" />
             Salvas ({savedPhotos.length})
           </button>
         </div>
 
         {tab === 'emoji' && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
-              <p className="text-xs font-medium text-slate-400 mb-2">Cor do fundo</p>
-              <div className="flex flex-wrap gap-2">
+              <p className="text-xs font-medium text-slate-400 mb-2.5">Cor do fundo</p>
+              <div className="flex flex-wrap gap-2.5">
                 {AVATAR_BG_COLORS.map((color) => (
                   <button
                     key={color}
@@ -224,8 +225,8 @@ export function AvatarPickerModal({
             </div>
 
             <div>
-              <p className="text-xs font-medium text-slate-400 mb-2">Escolha um emoji</p>
-              <div className="grid grid-cols-6 gap-2 max-h-56 overflow-y-auto pr-1">
+              <p className="text-xs font-medium text-slate-400 mb-2.5">Escolha um emoji</p>
+              <div className="grid grid-cols-6 gap-2.5 max-h-56 overflow-y-auto pr-1">
                 {AVATAR_EMOJIS.map((emoji, idx) => (
                   <button
                     key={`${emoji}-${idx}`}

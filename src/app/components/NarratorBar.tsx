@@ -24,7 +24,7 @@ export function NarratorBar({
     narration.currentText || narration.lastText || 'Narrador pronto para conduzir a rodada.';
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-[#111726]/95 px-3.5 py-2.5 shadow-lg">
+    <div className="rounded-2xl border border-slate-800 bg-[#111726]/95 px-4 py-3 shadow-lg">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
@@ -45,7 +45,7 @@ export function NarratorBar({
           <button
             type="button"
             onClick={onCycleRate}
-            className="rounded-lg border border-slate-700 bg-[#080B13] px-2 py-1 text-[11px] font-semibold text-slate-300 hover:border-amber-400/60"
+            className="rounded-lg border border-slate-700 bg-[#080B13] px-2.5 py-1 text-[11px] font-semibold text-slate-300 tabular-nums hover:border-amber-400/60"
             title="Velocidade da fala"
           >
             {narration.rate.toFixed(2).replace(/\.00$/, '')}x
@@ -78,7 +78,7 @@ export function NarratorBar({
       </div>
 
       <p
-        className="mt-1.5 text-xs text-slate-300 leading-snug line-clamp-2"
+        className="mt-2 text-xs text-slate-300 leading-relaxed line-clamp-2"
         data-testid="narrator-caption"
       >
         “{displayCaption}”
