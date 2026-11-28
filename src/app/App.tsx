@@ -500,7 +500,7 @@ export function App() {
     : undefined;
 
   return (
-    <div className="min-h-dvh bg-[#080B13] text-slate-100">
+    <div className="min-h-dvh overflow-x-hidden bg-[#080B13] text-slate-100">
       <div className="mx-auto min-h-dvh max-w-lg">
         {!matchState && (
           <SetupScreen

@@ -25,11 +25,18 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Lobisomem da Vila' })).toBeVisible();
 
-    // Garante ausência de scroll horizontal no mobile
+    // Garante ausência de scroll horizontal e botão Adicionar dentro da viewport no mobile
     const hasHorizontalOverflow = await page.evaluate(() => {
       return document.documentElement.scrollWidth > document.documentElement.clientWidth;
     });
     expect(hasHorizontalOverflow).toBe(false);
+
+    const addBtnBox = await page.getByRole('button', { name: 'Adicionar' }).boundingBox();
+    const viewport = page.viewportSize();
+    expect(addBtnBox).not.toBeNull();
+    if (addBtnBox && viewport) {
+      expect(addBtnBox.x + addBtnBox.width).toBeLessThanOrEqual(viewport.width);
+    }
 
     // Abre guia dos 18 personagens e fecha
     await page.getByRole('button', { name: '18 Papéis' }).click();
