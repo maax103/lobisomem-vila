@@ -22,10 +22,18 @@ export type SfxKind =
   | 'victory'
   | 'tap';
 
+export interface SpeechTestResult {
+  ok: boolean;
+  backend: TtsBackend;
+  message: string;
+  errorCode?: string;
+}
+
 export interface NarrationPlaybackState {
   isSpeaking: boolean;
   currentText: string;
   lastText: string;
+  lastError?: string | null;
   activeBackend: TtsBackend;
   preferredBackend: TtsBackend;
   voiceId: PiperVoiceId;

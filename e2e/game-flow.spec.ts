@@ -92,9 +92,23 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await expect(page.getByTestId('role-count-lobisomem_alfa')).toHaveText('1');
     await page.getByRole('button', { name: /Clássico 10 Jogadores/i }).click();
 
-    // Configura modo sem voz externa no CI e Modo Moderador para testar o ciclo todo
+    // Configura Voz & Mesa: valida feedback ao testar sem voz, altura fixa do slider e ativa Só Texto + Modo Moderador
     await page.getByRole('button', { name: /Voz & Mesa/i }).click();
+    const sliderHeader = page.getByTestId('ambience-slider-header');
+    const slider = page.getByTestId('ambience-volume-slider');
+    const sliderHeights: number[] = [];
+    for (const val of ['0', '1', '11', '25', '88', '100']) {
+      await slider.fill(val);
+      await expect(page.getByTestId('ambience-volume-value')).toHaveText(`${val}%`);
+      const box = await sliderHeader.boundingBox();
+      expect(box).not.toBeNull();
+      if (box) sliderHeights.push(Math.round(box.height));
+    }
+    expect(new Set(sliderHeights).size).toBe(1);
+
     await page.getByRole('button', { name: 'Só Texto' }).click();
+    await page.getByTestId('test-narrator-btn').click();
+    await expect(page.getByTestId('voice-test-feedback')).toContainText(/Só Texto/i);
     await page.getByRole('button', { name: /Modo Moderador/i }).click();
 
     // Inicia partida
@@ -185,10 +199,30 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
       'João',
     ];
 
-    for (const expectedName of expectedOrder) {
+    for (const [idx, expectedName] of expectedOrder.entries()) {
       await expect(page.getByTestId('pass-turn-player-name')).toHaveText(expectedName);
       await page.getByTestId('unlock-pass-turn-btn').click();
       await expect(page.getByTestId('first-night-role-card')).toBeVisible();
+
+      const spotlightOverlay = page.getByTestId('role-spotlight-overlay');
+      if (idx === 0) {
+        await expect(spotlightOverlay).toBeVisible();
+        const overlayBox = await spotlightOverlay.boundingBox();
+        const stageArtBox = await page.getByTestId('role-spotlight-art').boundingBox();
+        const vp = page.viewportSize();
+        expect(overlayBox).not.toBeNull();
+        expect(stageArtBox).not.toBeNull();
+        if (overlayBox && vp) {
+          expect(overlayBox.width).toBeGreaterThanOrEqual(vp.width - 2);
+          expect(overlayBox.height).toBeGreaterThanOrEqual(vp.height - 2);
+        }
+        expect((stageArtBox?.width ?? 0) > 200).toBe(true);
+        // Aguarda a transição suave automática de volta ao tamanho da carta
+        await expect(spotlightOverlay).toBeHidden({ timeout: 5000 });
+      } else if (await spotlightOverlay.isVisible()) {
+        await spotlightOverlay.click();
+        await expect(spotlightOverlay).toBeHidden({ timeout: 3000 });
+      }
 
       const artBtn = page.getByTestId('role-animated-art');
       await expect(artBtn).toBeVisible();
@@ -220,7 +254,31 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await expect(page.getByTestId('narrator-caption')).toContainText('turnos secretos');
     await expect(page.getByTestId('narrator-caption')).not.toContainText('abrir os olhos');
 
+    const dawnCaptionAudit = await page.getByTestId('narrator-caption').evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return {
+        webkitLineClamp: style.webkitLineClamp,
+        textOverflow: style.textOverflow,
+        clipped: el.scrollHeight > el.clientHeight + 2,
+      };
+    });
+    expect(dawnCaptionAudit.webkitLineClamp).not.toBe('2');
+    expect(dawnCaptionAudit.textOverflow).not.toBe('ellipsis');
+    expect(dawnCaptionAudit.clipped).toBe(false);
+
     await page.getByTestId('open-debate-btn').click();
+    const debateCaptionAudit = await page.getByTestId('narrator-caption').evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return {
+        webkitLineClamp: style.webkitLineClamp,
+        textOverflow: style.textOverflow,
+        clipped: el.scrollHeight > el.clientHeight + 2,
+      };
+    });
+    expect(debateCaptionAudit.webkitLineClamp).not.toBe('2');
+    expect(debateCaptionAudit.textOverflow).not.toBe('ellipsis');
+    expect(debateCaptionAudit.clipped).toBe(false);
+
     await page.getByTestId('go-to-vote-btn').click();
     await expect(page.getByTestId('vote-reveal-rule-badge')).toContainText('permanece em segredo');
 
@@ -238,5 +296,62 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await expect(page.getByTestId('voted-summary-badge')).toContainText('papel em segredo');
     expect(pageErrors).toEqual([]);
     expect(failedResponses).toEqual([]);
+  });
+
+  test('exibe erro detalhado e atalho para IA Neural quando a Voz Nativa falha no teste', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.addInitScript(() => {
+      class FakeUtterance {
+        text: string;
+        lang = 'pt-BR';
+        rate = 1;
+        pitch = 1;
+        volume = 1;
+        voice: unknown = null;
+        onstart: (() => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((event: { error: string }) => void) | null = null;
+        constructor(text: string) {
+          this.text = text;
+        }
+      }
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+        configurable: true,
+        writable: true,
+        value: FakeUtterance,
+      });
+      Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        writable: true,
+        value: {
+          speaking: false,
+          pending: false,
+          paused: false,
+          speak(u: FakeUtterance) {
+            setTimeout(() => u.onerror?.({ error: 'not-allowed' }), 20);
+          },
+          cancel() {},
+          resume() {},
+          addEventListener() {},
+          removeEventListener() {},
+          getVoices: () => [{ name: 'Luciana', lang: 'pt-BR', localService: true, default: true }],
+        },
+      });
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /Voz & Mesa/i }).click();
+    await page.getByRole('button', { name: 'Voz Nativa' }).click();
+    await page.getByTestId('test-narrator-btn').click();
+
+    const feedback = page.getByTestId('voice-test-feedback');
+    await expect(feedback).toBeVisible();
+    await expect(feedback).toContainText(/bloqueada|IA Neural/i);
+    await expect(page.getByTestId('fallback-to-piper-btn')).toBeVisible();
+    expect(pageErrors).toEqual([]);
   });
 });

@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
+  CheckCircle2,
   Download,
   Loader2,
   Pencil,
@@ -30,7 +32,12 @@ import {
   computeDeckBalance,
   countDeckCards,
 } from '../../domain/impl/presets';
-import type { NarrationPlaybackState, PiperVoiceId, TtsBackend } from '../../narration/api';
+import type {
+  NarrationPlaybackState,
+  PiperVoiceId,
+  SpeechTestResult,
+  TtsBackend,
+} from '../../narration/api';
 import type { SavedPhotoEntry, SavedPlayerDto } from '../../storage/api';
 import { AVATAR_BG_COLORS, AVATAR_EMOJIS } from '../../storage/impl/localStorageAdapter';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
@@ -64,9 +71,11 @@ interface SetupScreenProps {
   onChangePiperVoice: (voiceId: PiperVoiceId) => void;
   onDownloadPiperVoice: (voiceId: PiperVoiceId) => void;
   onRemovePiperVoice: (voiceId: PiperVoiceId) => void;
-  onChangeAmbienceVolume: (volume: number) => void;
+  onPreviewAmbienceVolume: (volume: number) => void;
+  onStopAmbiencePreview: () => void;
   onToggleSfx: (enabled: boolean) => void;
-  onTestNarrator: () => void;
+  onTestNarrator: () => Promise<SpeechTestResult>;
+  webSpeechDiagnostics?: { supported: boolean; ptVoiceCount: number };
   onOpenEncyclopedia: () => void;
   onStartMatch: () => void;
 }
@@ -110,15 +119,65 @@ export function SetupScreen(props: SetupScreenProps) {
     onChangePiperVoice,
     onDownloadPiperVoice,
     onRemovePiperVoice,
-    onChangeAmbienceVolume,
+    onPreviewAmbienceVolume,
+    onStopAmbiencePreview,
     onToggleSfx,
     onTestNarrator,
+    webSpeechDiagnostics,
     onOpenEncyclopedia,
     onStartMatch,
   } = props;
 
   const [activeTab, setActiveTab] = useState<SetupTab>('players');
   const [newPlayerName, setNewPlayerName] = useState('');
+  const [voiceTestFeedback, setVoiceTestFeedback] = useState<{
+    status: 'idle' | 'testing' | 'success' | 'error';
+    message?: string;
+    backend?: TtsBackend;
+    errorCode?: string;
+  }>({ status: 'idle' });
+
+  const stopPreviewRef = useRef(onStopAmbiencePreview);
+
+  useEffect(() => {
+    stopPreviewRef.current = onStopAmbiencePreview;
+  }, [onStopAmbiencePreview]);
+
+  useEffect(() => {
+    if (activeTab !== 'audio') {
+      stopPreviewRef.current();
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    return () => {
+      stopPreviewRef.current();
+    };
+  }, []);
+
+  async function handleClickTestNarrator() {
+    setVoiceTestFeedback({ status: 'testing', message: 'Testando voz...' });
+    try {
+      const result = await onTestNarrator();
+      setVoiceTestFeedback({
+        status: result.ok ? 'success' : 'error',
+        message: result.message,
+        backend: result.backend,
+        errorCode: result.errorCode,
+      });
+    } catch (err) {
+      setVoiceTestFeedback({
+        status: 'error',
+        backend: narration.preferredBackend,
+        message: err instanceof Error ? err.message : 'Erro ao testar voz.',
+      });
+    }
+  }
+
+  function handleSelectBackend(backend: TtsBackend) {
+    setVoiceTestFeedback({ status: 'idle' });
+    onChangeBackend(backend);
+  }
 
   const balance = useMemo(() => computeDeckBalance(deck), [deck]);
   const totalCards = countDeckCards(deck);
@@ -699,11 +758,22 @@ export function SetupScreen(props: SetupScreenProps) {
                 </div>
                 <button
                   type="button"
-                  onClick={onTestNarrator}
-                  className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
+                  onClick={() => void handleClickTestNarrator()}
+                  disabled={voiceTestFeedback.status === 'testing'}
+                  data-testid="test-narrator-btn"
+                  className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-60"
                 >
-                  <Play className="h-3.5 w-3.5 shrink-0" />
-                  Testar Voz
+                  {voiceTestFeedback.status === 'testing' ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                      Testando...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5 shrink-0" />
+                      Testar Voz
+                    </>
+                  )}
                 </button>
               </div>
 
@@ -718,7 +788,7 @@ export function SetupScreen(props: SetupScreenProps) {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => onChangeBackend(key)}
+                    onClick={() => handleSelectBackend(key)}
                     className={`min-h-11 rounded-xl border px-2 text-xs font-bold ${
                       narration.preferredBackend === key
                         ? 'border-amber-400 bg-amber-400/15 text-amber-300'
@@ -729,6 +799,70 @@ export function SetupScreen(props: SetupScreenProps) {
                   </button>
                 ))}
               </div>
+
+              {voiceTestFeedback.status !== 'idle' && (
+                <div
+                  data-testid="voice-test-feedback"
+                  role={voiceTestFeedback.status === 'error' ? 'alert' : 'status'}
+                  className={`rounded-xl border p-3 text-xs leading-relaxed ${
+                    voiceTestFeedback.status === 'error'
+                      ? 'border-rose-500/40 bg-rose-950/35 text-rose-200'
+                      : voiceTestFeedback.status === 'success'
+                        ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+                        : 'border-amber-400/40 bg-amber-400/10 text-amber-200'
+                  }`}
+                >
+                  <div className="flex items-start gap-2">
+                    {voiceTestFeedback.status === 'error' ? (
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+                    ) : voiceTestFeedback.status === 'success' ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                    ) : (
+                      <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-amber-300" />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <p>{voiceTestFeedback.message}</p>
+                      {voiceTestFeedback.status === 'error' &&
+                        (voiceTestFeedback.backend === 'webspeech' ||
+                          voiceTestFeedback.errorCode === 'unsupported' ||
+                          voiceTestFeedback.errorCode === 'timeout-no-start' ||
+                          voiceTestFeedback.errorCode === 'voice-unavailable' ||
+                          voiceTestFeedback.errorCode === 'language-unavailable') && (
+                          <button
+                            type="button"
+                            data-testid="fallback-to-piper-btn"
+                            onClick={() => {
+                              setVoiceTestFeedback({ status: 'idle' });
+                              onChangeBackend('piper');
+                              if (!narration.download.cachedVoices.includes(narration.voiceId)) {
+                                onDownloadPiperVoice(narration.voiceId);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-950 hover:bg-amber-300"
+                          >
+                            <Download className="h-3.5 w-3.5 shrink-0" />
+                            Usar IA Neural Offline
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {narration.preferredBackend === 'webspeech' && (
+                <div className="rounded-xl border border-slate-800 bg-[#080B13] p-3 text-[11px] leading-relaxed text-slate-300 space-y-1">
+                  <p className="font-semibold text-slate-200">
+                    {!webSpeechDiagnostics?.supported
+                      ? 'Voz Nativa indisponível neste navegador.'
+                      : webSpeechDiagnostics.ptVoiceCount > 0
+                        ? `Voz Nativa pronta (${webSpeechDiagnostics.ptVoiceCount} voz(es) PT detectada(s)).`
+                        : 'Nenhuma voz PT-BR listada ainda pelo sistema (o navegador tentará a voz padrão).'}
+                  </p>
+                  <p className="text-slate-400">
+                    Dica no iPhone: desative a chave lateral de silencioso e confira Ajustes &gt; Acessibilidade &gt; Conteúdo Falado &gt; Vozes &gt; Português (Brasil). Se preferir áudio garantido offline, escolha <strong>IA Neural</strong>.
+                  </p>
+                </div>
+              )}
 
               {narration.preferredBackend === 'piper' && (
                 <div className="space-y-3 rounded-xl border border-slate-800 bg-[#080B13] p-3">
@@ -837,20 +971,39 @@ export function SetupScreen(props: SetupScreenProps) {
 
               {/* Ambiente e SFX */}
               <div className="space-y-3 pt-1">
-                <label className="block">
-                  <div className="flex items-center justify-between text-xs text-slate-300 mb-1">
-                    <span>Som ambiente noturno (ajuda a mascarar ruídos na roda)</span>
-                    <span>{Math.round(narration.ambienceVolume * 100)}%</span>
+                <div className="space-y-1.5">
+                  <div
+                    className="flex items-center justify-between gap-3 text-xs"
+                    data-testid="ambience-slider-header"
+                  >
+                    <label
+                      htmlFor="ambience-volume-range"
+                      className="min-w-0 flex-1 truncate font-semibold text-slate-200"
+                    >
+                      Som ambiente noturno
+                    </label>
+                    <span
+                      data-testid="ambience-volume-value"
+                      className="w-12 shrink-0 text-right font-mono font-bold tabular-nums text-amber-300"
+                    >
+                      {Math.round(narration.ambienceVolume * 100)}%
+                    </span>
                   </div>
+                  <p className="text-[11px] leading-snug text-slate-400">
+                    Ajuda a mascarar ruídos na roda · arraste para ouvir o nível ao vivo.
+                  </p>
                   <input
+                    id="ambience-volume-range"
+                    data-testid="ambience-volume-slider"
                     type="range"
                     min={0}
                     max={100}
                     value={Math.round(narration.ambienceVolume * 100)}
-                    onChange={(e) => onChangeAmbienceVolume(Number(e.target.value) / 100)}
+                    onPointerDown={() => onPreviewAmbienceVolume(narration.ambienceVolume)}
+                    onChange={(e) => onPreviewAmbienceVolume(Number(e.target.value) / 100)}
                     className="w-full accent-amber-400"
                   />
-                </label>
+                </div>
 
                 <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#080B13] px-3 py-2.5 text-xs text-slate-200">
                   <span>Efeitos sonoros (uivo, sino do amanhecer, eliminação)</span>

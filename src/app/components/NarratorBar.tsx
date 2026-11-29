@@ -78,11 +78,21 @@ export function NarratorBar({
       </div>
 
       <p
-        className="mt-2 text-xs text-slate-300 leading-relaxed line-clamp-2"
+        className="mt-2 text-xs text-slate-300 leading-relaxed whitespace-normal break-words"
         data-testid="narrator-caption"
       >
         “{displayCaption}”
       </p>
+
+      {narration.lastError && !narration.muted && narration.activeBackend !== 'silent' && (
+        <p
+          data-testid="narrator-error-banner"
+          role="alert"
+          className="mt-2 rounded-xl border border-rose-500/35 bg-rose-950/35 px-2.5 py-1.5 text-[11px] leading-relaxed text-rose-200"
+        >
+          {narration.lastError}
+        </p>
+      )}
     </div>
   );
 }

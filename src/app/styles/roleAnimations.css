@@ -703,7 +703,72 @@
     animLiderCultoIdle 3.6s ease-in-out 0.85s infinite;
 }
 
+/* Destaque em tela cheia na revelação do personagem */
+@keyframes roleSpotlightBackdropIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes roleSpotlightStageIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes roleSpotlightMetaIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.role-spotlight-backdrop {
+  animation: roleSpotlightBackdropIn 280ms ease-out both;
+}
+
+.role-spotlight-stage {
+  animation: roleSpotlightStageIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.role-spotlight-meta {
+  animation: roleSpotlightMetaIn 380ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.role-art-settled .role-art-stroke {
+  animation: none;
+  stroke-dashoffset: 0;
+  opacity: 0.42;
+}
+
+.role-art-settled .role-art-fill {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+.role-art-settled .role-aura-burst {
+  animation: none;
+  opacity: 0.3;
+  transform: scale(1);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .role-spotlight-backdrop,
+  .role-spotlight-stage,
+  .role-spotlight-meta,
   .role-art-stroke,
   .role-art-fill,
   .role-aura-burst,

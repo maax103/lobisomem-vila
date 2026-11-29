@@ -1,14 +1,41 @@
-import { useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { RotateCcw } from 'lucide-react';
 import type { RoleId } from '../../domain/api';
 import { getRoleDefinition } from '../../domain/impl/roles';
 import { ROLE_ART_DATA } from '../assets/roleArtData';
+
+type RoleArtEntry = (typeof ROLE_ART_DATA)[RoleId];
 
 interface AnimatedRoleArtProps {
   roleId: RoleId;
   size?: 'md' | 'lg';
   className?: string;
 }
+
+type SpotlightPhase = 'spotlight' | 'docking' | 'docked';
+
+interface DockTransform {
+  dx: number;
+  dy: number;
+  scale: number;
+}
+
+const SPOTLIGHT_HOLD_MS = 1450;
+const DOCK_DURATION_MS = 680;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+const FACTION_BADGE_LABEL = {
+  alcateia: 'Alcateia',
+  vila: 'Aldeia',
+  neutro: 'Papel Neutro',
+} as const;
 
 function renderRoleAccentLayer(roleId: RoleId, accentColor: string) {
   switch (roleId) {
@@ -216,26 +243,17 @@ function renderRoleAccentLayer(roleId: RoleId, accentColor: string) {
   }
 }
 
-export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: AnimatedRoleArtProps) {
-  const [replayKey, setReplayKey] = useState(0);
-  const role = getRoleDefinition(roleId);
-  const art = ROLE_ART_DATA[roleId];
-
-  const boxSize = size === 'lg' ? 'h-40 w-40' : 'h-28 w-28';
-  const auraStyle: CSSProperties = {
-    background: `radial-gradient(circle, ${role.accentColor}44 0%, ${role.accentColor}12 48%, transparent 74%)`,
-  };
-
+function renderRoleArtworkLayer(params: {
+  roleId: RoleId;
+  art: RoleArtEntry;
+  accentColor: string;
+  auraStyle: CSSProperties;
+  replayKey: number;
+  withVectorTestId: boolean;
+}) {
+  const { roleId, art, accentColor, auraStyle, replayKey, withVectorTestId } = params;
   return (
-    <button
-      type="button"
-      onClick={() => setReplayKey((k) => k + 1)}
-      data-testid="role-animated-art"
-      data-role-art={roleId}
-      aria-label={`Reproduzir animação de ${role.name}`}
-      title="Toque para rever animação"
-      className={`group relative mx-auto flex items-center justify-center rounded-3xl border border-white/10 bg-[#070B14]/85 p-2.5 shadow-inner focus:outline-none focus:ring-2 focus:ring-amber-400 ${boxSize} ${className}`}
-    >
+    <>
       <span
         aria-hidden="true"
         className="role-aura-burst pointer-events-none absolute inset-2 rounded-full"
@@ -246,13 +264,13 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
         key={replayKey}
         className={`relative flex h-full w-full items-center justify-center role-anim-${roleId}`}
       >
-        {renderRoleAccentLayer(roleId, role.accentColor)}
+        {renderRoleAccentLayer(roleId, accentColor)}
 
         <svg
           viewBox={art.viewBox}
-          data-testid="role-vector-svg"
+          data-testid={withVectorTestId ? 'role-vector-svg' : undefined}
           className="relative z-10 h-full w-full overflow-visible"
-          style={{ filter: `drop-shadow(0 0 10px ${role.accentColor}55)` }}
+          style={{ filter: `drop-shadow(0 0 10px ${accentColor}55)` }}
           role="img"
           aria-hidden="true"
         >
@@ -263,7 +281,7 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
                 d={d}
                 pathLength={100}
                 fill="none"
-                stroke={role.accentColor}
+                stroke={accentColor}
                 strokeWidth="3.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -277,13 +295,190 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
           </g>
         </svg>
       </div>
+    </>
+  );
+}
 
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-slate-300 opacity-75 transition group-hover:opacity-100"
+export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: AnimatedRoleArtProps) {
+  const reducedMotion = prefersReducedMotion();
+  const [replayKey, setReplayKey] = useState(0);
+  const [phase, setPhase] = useState<SpotlightPhase>(() => (reducedMotion ? 'docked' : 'spotlight'));
+  const [settledFromSpotlight, setSettledFromSpotlight] = useState(false);
+  const [dockTransform, setDockTransform] = useState<DockTransform | null>(null);
+
+  const slotRef = useRef<HTMLButtonElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  const role = getRoleDefinition(roleId);
+  const art = ROLE_ART_DATA[roleId];
+
+  const boxSize = size === 'lg' ? 'h-40 w-40' : 'h-28 w-28';
+  const auraStyle: CSSProperties = {
+    background: `radial-gradient(circle, ${role.accentColor}44 0%, ${role.accentColor}12 48%, transparent 74%)`,
+  };
+  const fullscreenAuraStyle: CSSProperties = {
+    background: `radial-gradient(circle at 50% 44%, ${role.accentColor}38 0%, ${role.accentColor}10 42%, transparent 74%)`,
+  };
+
+  const startDocking = useCallback(() => {
+    setPhase((prev) => {
+      if (prev !== 'spotlight') return prev;
+      const slotRect = slotRef.current?.getBoundingClientRect();
+      const stageRect = stageRef.current?.getBoundingClientRect();
+
+      if (slotRect && stageRect && slotRect.width > 0 && stageRect.width > 0) {
+        setDockTransform({
+          dx: slotRect.left + slotRect.width / 2 - (stageRect.left + stageRect.width / 2),
+          dy: slotRect.top + slotRect.height / 2 - (stageRect.top + stageRect.height / 2),
+          scale: slotRect.width / stageRect.width,
+        });
+      } else {
+        setDockTransform({ dx: 0, dy: 0, scale: 0.5 });
+      }
+      return 'docking';
+    });
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'spotlight') return;
+    const holdTimer = window.setTimeout(startDocking, SPOTLIGHT_HOLD_MS);
+    return () => window.clearTimeout(holdTimer);
+  }, [phase, replayKey, startDocking]);
+
+  useEffect(() => {
+    if (phase !== 'docking') return;
+    const dockTimer = window.setTimeout(() => {
+      setPhase('docked');
+      setSettledFromSpotlight(true);
+      setDockTransform(null);
+    }, DOCK_DURATION_MS);
+    return () => window.clearTimeout(dockTimer);
+  }, [phase]);
+
+  function handleReplay() {
+    setReplayKey((k) => k + 1);
+    if (!prefersReducedMotion()) {
+      setSettledFromSpotlight(false);
+      setDockTransform(null);
+      setPhase('spotlight');
+    }
+  }
+
+  const stageDockRadius = dockTransform
+    ? `${Math.round(24 / Math.max(0.25, dockTransform.scale))}px`
+    : '36px';
+
+  const stageStyle: CSSProperties = {
+    width: 'min(84vw, 50dvh, 340px)',
+    height: 'min(84vw, 50dvh, 340px)',
+    padding: '6.25%',
+    borderRadius: stageDockRadius,
+    border: '1px solid rgba(255, 255, 255, 0.1)',
+    backgroundColor: phase === 'docking' ? 'rgba(7, 11, 20, 0.85)' : 'rgba(7, 11, 20, 0.25)',
+    transform:
+      phase === 'docking' && dockTransform
+        ? `translate3d(${dockTransform.dx}px, ${dockTransform.dy}px, 0) scale(${dockTransform.scale})`
+        : 'translate3d(0px, 0px, 0) scale(1)',
+    transition:
+      'transform 680ms cubic-bezier(0.22, 1, 0.36, 1), background-color 520ms ease-out, border-color 520ms ease-out, border-radius 680ms cubic-bezier(0.22, 1, 0.36, 1)',
+    willChange: 'transform',
+  };
+
+  return (
+    <>
+      <button
+        ref={slotRef}
+        type="button"
+        onClick={handleReplay}
+        data-testid="role-animated-art"
+        data-role-art={roleId}
+        aria-label={`Reproduzir animação de ${role.name}`}
+        title="Toque para rever animação"
+        className={`group relative mx-auto flex items-center justify-center rounded-3xl border border-white/10 bg-[#070B14]/85 p-2.5 shadow-inner focus:outline-none focus:ring-2 focus:ring-amber-400 ${boxSize} ${
+          phase !== 'docked' ? 'opacity-0' : 'opacity-100'
+        } ${settledFromSpotlight && phase === 'docked' ? 'role-art-settled' : ''} ${className}`}
       >
-        <RotateCcw className="h-3 w-3" />
-      </span>
-    </button>
+        {renderRoleArtworkLayer({
+          roleId,
+          art,
+          accentColor: role.accentColor,
+          auraStyle,
+          replayKey,
+          withVectorTestId: true,
+        })}
+
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-slate-300 opacity-75 transition group-hover:opacity-100"
+        >
+          <RotateCcw className="h-3 w-3" />
+        </span>
+      </button>
+
+      {typeof document !== 'undefined' &&
+        phase !== 'docked' &&
+        createPortal(
+          <div
+            data-testid="role-spotlight-overlay"
+            data-spotlight-phase={phase}
+            onClick={startDocking}
+            className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden px-6 ${
+              phase === 'spotlight' ? 'cursor-pointer touch-none' : 'pointer-events-none'
+            }`}
+          >
+            <div
+              aria-hidden="true"
+              className={`absolute inset-0 backdrop-blur-md ${
+                phase === 'spotlight' ? 'role-spotlight-backdrop' : ''
+              }`}
+              style={{
+                backgroundColor: 'rgba(5, 8, 16, 0.94)',
+                opacity: phase === 'docking' ? 0 : 1,
+                transition: 'opacity 560ms cubic-bezier(0.4, 0, 0.2, 1)',
+              }}
+            >
+              <div className="absolute inset-0" style={fullscreenAuraStyle} />
+            </div>
+
+            <div
+              ref={stageRef}
+              data-testid="role-spotlight-art"
+              className="relative z-10 flex items-center justify-center shadow-2xl"
+              style={stageStyle}
+            >
+              <div className="role-spotlight-stage relative flex h-full w-full items-center justify-center">
+                {renderRoleArtworkLayer({
+                  roleId,
+                  art,
+                  accentColor: role.accentColor,
+                  auraStyle,
+                  replayKey,
+                  withVectorTestId: false,
+                })}
+              </div>
+            </div>
+
+            <div
+              className={`relative z-10 mt-6 text-center ${
+                phase === 'spotlight' ? 'role-spotlight-meta' : ''
+              }`}
+              style={{
+                opacity: phase === 'docking' ? 0 : 1,
+                transform: phase === 'docking' ? 'translateY(10px)' : 'translateY(0)',
+                transition: 'opacity 220ms ease-out, transform 220ms ease-out',
+              }}
+            >
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300/90">
+                {FACTION_BADGE_LABEL[role.faction]}
+              </p>
+              <h2 className="mt-1 text-3xl font-black tracking-tight text-white">
+                {role.name}
+              </h2>
+              <p className="mt-2 text-xs text-slate-400">Toque para continuar</p>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }

@@ -4,6 +4,7 @@ import type {
   PiperVoiceId,
   SfxKind,
   SpeakOptions,
+  SpeechTestResult,
   TtsBackend,
 } from '../api/types';
 import { AmbienceEngine } from './ambienceEngine';
@@ -26,11 +27,13 @@ export class NarratorController {
   private activeAudioUrl: string | null = null;
   private wakeLockSentinel: { release: () => Promise<void> } | null = null;
   private playbackGeneration = 0;
+  private initPromise: Promise<void> | null = null;
 
   private state: NarrationPlaybackState = {
     isSpeaking: false,
     currentText: '',
     lastText: '',
+    lastError: null,
     activeBackend: 'webspeech',
     preferredBackend: 'piper',
     voiceId: 'pt_BR-faber-medium',
@@ -78,47 +81,67 @@ export class NarratorController {
   async init(initial?: {
     backend?: TtsBackend;
     voiceId?: PiperVoiceId;
+    piperVoiceId?: PiperVoiceId;
     rate?: number;
     ambienceVolume?: number;
     sfxEnabled?: boolean;
   }): Promise<void> {
-    const voiceId = initial?.voiceId ?? this.state.voiceId;
+    const requestedVoiceId = initial?.voiceId ?? initial?.piperVoiceId ?? this.state.voiceId;
     const preferredBackend = initial?.backend ?? this.state.preferredBackend;
     const rate = initial?.rate ?? this.state.rate;
     const ambienceVolume = initial?.ambienceVolume ?? this.state.ambienceVolume;
     const sfxEnabled = initial?.sfxEnabled ?? this.state.sfxEnabled;
 
+    this.webSpeech.primeVoices?.();
     this.ambience.setVolume(ambienceVolume);
     this.emit({
       preferredBackend,
-      voiceId,
+      voiceId: requestedVoiceId,
       rate,
       ambienceVolume,
       sfxEnabled,
       download: {
         ...this.state.download,
         status: 'checking',
-        voiceId,
+        voiceId: requestedVoiceId,
       },
     });
 
-    const cachedVoices = await this.piper.getStoredVoices();
-    const hasSelectedCached = cachedVoices.includes(voiceId);
+    const loadTask = (async () => {
+      const cachedVoices = await this.piper.getStoredVoices();
+      const effectiveVoiceId =
+        preferredBackend === 'piper' &&
+        !cachedVoices.includes(requestedVoiceId) &&
+        cachedVoices.length > 0
+          ? cachedVoices[0]!
+          : requestedVoiceId;
+      const hasSelectedCached = cachedVoices.includes(effectiveVoiceId);
 
-    this.emit({
-      activeBackend:
-        preferredBackend === 'silent'
-          ? 'silent'
-          : preferredBackend === 'piper' && hasSelectedCached
-            ? 'piper'
-            : 'webspeech',
-      download: {
-        status: hasSelectedCached ? 'ready' : 'idle',
-        progress: hasSelectedCached ? 100 : 0,
-        voiceId,
-        cachedVoices,
-      },
-    });
+      this.emit({
+        voiceId: effectiveVoiceId,
+        activeBackend:
+          preferredBackend === 'silent'
+            ? 'silent'
+            : preferredBackend === 'piper' && hasSelectedCached
+              ? 'piper'
+              : 'webspeech',
+        download: {
+          status: hasSelectedCached ? 'ready' : 'idle',
+          progress: hasSelectedCached ? 100 : 0,
+          voiceId: effectiveVoiceId,
+          cachedVoices,
+        },
+      });
+    })();
+
+    this.initPromise = loadTask;
+    try {
+      await loadTask;
+    } finally {
+      if (this.initPromise === loadTask) {
+        this.initPromise = null;
+      }
+    }
   }
 
   async unlockAudio(): Promise<void> {
@@ -231,7 +254,26 @@ export class NarratorController {
         : backend === 'piper' && ready
           ? 'piper'
           : 'webspeech';
-    this.emit({ preferredBackend: backend, activeBackend });
+    this.emit({ preferredBackend: backend, activeBackend, lastError: null });
+  }
+
+  getWebSpeechDiagnostics(): { supported: boolean; ptVoiceCount: number } {
+    return (
+      this.webSpeech.getDiagnostics?.() ?? {
+        supported: this.webSpeech.isSupported(),
+        ptVoiceCount: 0,
+      }
+    );
+  }
+
+  previewAmbienceVolume(volume: number): void {
+    const clamped = Math.min(1, Math.max(0, volume));
+    this.ambience.previewVolume(clamped);
+    this.emit({ ambienceVolume: clamped });
+  }
+
+  stopAmbiencePreview(): void {
+    this.ambience.stopPreview();
   }
 
   async setPiperVoice(voiceId: PiperVoiceId): Promise<void> {
@@ -257,6 +299,7 @@ export class NarratorController {
   setRate(rate: number): void {
     const clamped = Math.min(1.35, Math.max(0.8, Number(rate.toFixed(2))));
     this.emit({ rate: clamped });
+    this.ambience.setVoicePlaybackRate?.(clamped);
     if (this.activeAudio) {
       this.activeAudio.playbackRate = clamped;
     }
@@ -308,10 +351,6 @@ export class NarratorController {
       this.ambience.playSfx(options.sfxBefore);
     }
 
-    if (options.prefetchNextText) {
-      this.prefetch(options.prefetchNextText);
-    }
-
     if (this.state.muted || this.state.preferredBackend === 'silent') {
       return;
     }
@@ -335,6 +374,7 @@ export class NarratorController {
     this.playbackGeneration += 1;
     this.queue = [];
     this.webSpeech.stop();
+    this.ambience.stopVoicePlayback?.();
 
     if (this.activeAudio) {
       try {
@@ -364,7 +404,7 @@ export class NarratorController {
       while (this.queue.length > 0) {
         const item = this.queue.shift()!;
         const generation = this.playbackGeneration;
-        await this.playSingleSpeech(item.text, generation);
+        await this.playSingleSpeech(item.text, generation, item.options.prefetchNextText);
       }
     } finally {
       this.processingQueue = false;
@@ -373,11 +413,20 @@ export class NarratorController {
     }
   }
 
-  private async playSingleSpeech(text: string, generation: number): Promise<void> {
+  private async playSingleSpeech(
+    text: string,
+    generation: number,
+    prefetchNextText?: string,
+  ): Promise<void> {
     if (generation !== this.playbackGeneration || this.state.muted) return;
 
     this.ambience.setDucking(true);
     this.emit({ isSpeaking: true, currentText: text });
+
+    if (this.state.preferredBackend === 'piper' && this.initPromise) {
+      await this.initPromise;
+      if (generation !== this.playbackGeneration || this.state.muted) return;
+    }
 
     const shouldTryPiper =
       this.state.preferredBackend === 'piper' &&
@@ -388,20 +437,175 @@ export class NarratorController {
         this.emit({ activeBackend: 'piper' });
         const wavBlob = await this.piper.synthesize(text, this.state.voiceId);
         if (generation !== this.playbackGeneration) return;
+        if (prefetchNextText) {
+          this.prefetch(prefetchNextText);
+        }
         await this.playBlobAudio(wavBlob, generation);
+        this.emit({ lastError: null });
         return;
-      } catch {
+      } catch (err) {
         // Fallback automático para Web Speech caso Piper falhe ou memória limite
         if (generation !== this.playbackGeneration) return;
+        const piperError = err instanceof Error ? err.message : 'erro desconhecido';
+        this.emit({ activeBackend: 'webspeech' });
+        const res = await this.webSpeech.speak(text, this.state.rate);
+        if (res && !res.ok) {
+          this.emit({
+            lastError: `IA Neural indisponível (${piperError}) e Voz Nativa falhou: ${res.errorMessage ?? 'erro desconhecido'}`,
+          });
+        } else {
+          this.emit({
+            lastError: `Falha temporária na IA Neural (${piperError}); usando Voz Nativa.`,
+          });
+        }
+        return;
       }
     }
 
     this.emit({ activeBackend: 'webspeech' });
-    await this.webSpeech.speak(text, this.state.rate);
+    const res = await this.webSpeech.speak(text, this.state.rate);
+    if (res && !res.ok) {
+      this.emit({ lastError: res.errorMessage ?? 'Falha na voz nativa.' });
+    } else {
+      this.emit({ lastError: null });
+    }
   }
 
-  private playBlobAudio(wavBlob: Blob, generation: number): Promise<void> {
-    return new Promise((resolve, reject) => {
+  async testVoice(text: string): Promise<SpeechTestResult> {
+    const cleanText = text.trim();
+    this.emit({ lastError: null });
+
+    if (this.state.muted) {
+      return {
+        ok: false,
+        backend: this.state.activeBackend,
+        errorCode: 'muted',
+        message: 'O narrador está silenciado. Desative o modo mudo para testar a voz.',
+      };
+    }
+
+    if (this.state.preferredBackend === 'silent') {
+      return {
+        ok: false,
+        backend: 'silent',
+        errorCode: 'silent_mode',
+        message: 'O modo "Só Texto" está ativo. Selecione "Voz Nativa" ou "IA Neural" para ouvir o teste.',
+      };
+    }
+
+    if (!cleanText) {
+      return {
+        ok: false,
+        backend: this.state.activeBackend,
+        errorCode: 'empty_text',
+        message: 'Nenhuma frase configurada para teste.',
+      };
+    }
+
+    this.stopSpeech();
+    const generation = this.playbackGeneration;
+    this.emit({ lastText: cleanText, isSpeaking: true, currentText: cleanText, lastError: null });
+    this.ambience.setDucking(true);
+
+    try {
+      if (this.state.preferredBackend === 'piper' && this.initPromise) {
+        await this.initPromise;
+        if (generation !== this.playbackGeneration) {
+          return { ok: false, backend: 'piper', errorCode: 'canceled', message: 'Teste interrompido.' };
+        }
+      }
+
+      const shouldTryPiper =
+        this.state.preferredBackend === 'piper' &&
+        this.state.download.cachedVoices.includes(this.state.voiceId);
+
+      if (shouldTryPiper) {
+        try {
+          this.emit({ activeBackend: 'piper' });
+          const wavBlob = await this.piper.synthesize(cleanText, this.state.voiceId);
+          if (generation !== this.playbackGeneration) {
+            return { ok: false, backend: 'piper', errorCode: 'canceled', message: 'Teste interrompido.' };
+          }
+          await this.playBlobAudio(wavBlob, generation);
+          this.emit({ lastError: null });
+          return {
+            ok: true,
+            backend: 'piper',
+            message: 'Voz IA Neural reproduzida com sucesso.',
+          };
+        } catch (err) {
+          if (generation !== this.playbackGeneration) {
+            return { ok: false, backend: 'piper', errorCode: 'canceled', message: 'Teste interrompido.' };
+          }
+          this.emit({ activeBackend: 'webspeech' });
+          const fallbackRes = await this.webSpeech.speak(cleanText, this.state.rate);
+          if (fallbackRes && !fallbackRes.ok) {
+            const piperMsg = err instanceof Error ? err.message : 'erro desconhecido';
+            const msg = `Falha na IA Neural (${piperMsg}) e na Voz Nativa: ${fallbackRes.errorMessage ?? 'erro desconhecido'}`;
+            this.emit({ lastError: msg });
+            return {
+              ok: false,
+              backend: 'webspeech',
+              errorCode: fallbackRes.errorCode,
+              message: msg,
+            };
+          }
+          this.emit({ lastError: null });
+          return {
+            ok: true,
+            backend: 'webspeech',
+            message: 'Falha na IA Neural; reproduzido via Voz Nativa.',
+          };
+        }
+      }
+
+      this.emit({ activeBackend: 'webspeech' });
+      const res = await this.webSpeech.speak(cleanText, this.state.rate);
+      if (generation !== this.playbackGeneration) {
+        return { ok: false, backend: 'webspeech', errorCode: 'canceled', message: 'Teste interrompido.' };
+      }
+      if (res && !res.ok) {
+        const msg = res.errorMessage ?? 'Não foi possível reproduzir a voz nativa.';
+        this.emit({ lastError: msg });
+        return {
+          ok: false,
+          backend: 'webspeech',
+          errorCode: res.errorCode,
+          message: msg,
+        };
+      }
+
+      this.emit({ lastError: null });
+      return {
+        ok: true,
+        backend: 'webspeech',
+        message:
+          this.state.preferredBackend === 'piper'
+            ? 'Voz nativa reproduzida (baixe a IA Neural abaixo para voz offline de estúdio).'
+            : 'Voz nativa reproduzida com sucesso.',
+      };
+    } finally {
+      if (generation === this.playbackGeneration) {
+        this.ambience.setDucking(false);
+        this.emit({ isSpeaking: false, currentText: '' });
+      }
+    }
+  }
+
+  private async playBlobAudio(wavBlob: Blob, generation: number): Promise<void> {
+    if (generation !== this.playbackGeneration) return;
+
+    try {
+      const playedViaWebAudio = await this.ambience.playWavBlob?.(wavBlob, this.state.rate);
+      if (playedViaWebAudio) {
+        return;
+      }
+    } catch {
+      if (generation !== this.playbackGeneration) return;
+      // Fallback para HTMLAudioElement caso decodeAudioData não suporte o formato
+    }
+
+    await new Promise<void>((resolve, reject) => {
       if (typeof Audio === 'undefined' || typeof URL.createObjectURL !== 'function') {
         resolve();
         return;
@@ -409,6 +613,7 @@ export class NarratorController {
 
       const url = URL.createObjectURL(wavBlob);
       const audio = new Audio(url);
+      audio.setAttribute?.('playsinline', 'true');
       audio.playbackRate = this.state.rate;
       this.activeAudio = audio;
       this.activeAudioUrl = url;

@@ -20,10 +20,19 @@ if (typeof window !== 'undefined') {
     Object.defineProperty(window, 'speechSynthesis', {
       writable: true,
       value: {
-        speak: vi.fn((utterance: { onend?: () => void }) => {
-          setTimeout(() => utterance.onend?.(), 0);
+        speaking: false,
+        pending: false,
+        paused: false,
+        speak: vi.fn((utterance: { onstart?: () => void; onend?: () => void }) => {
+          setTimeout(() => {
+            utterance.onstart?.();
+            utterance.onend?.();
+          }, 0);
         }),
         cancel: vi.fn(),
+        resume: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
         getVoices: vi.fn(() => []),
       },
     });
@@ -35,9 +44,11 @@ if (typeof window !== 'undefined') {
       lang = 'pt-BR';
       rate = 1;
       pitch = 1;
+      volume = 1;
       voice: unknown = null;
+      onstart: (() => void) | null = null;
       onend: (() => void) | null = null;
-      onerror: (() => void) | null = null;
+      onerror: ((event?: unknown) => void) | null = null;
       constructor(text: string) {
         this.text = text;
       }

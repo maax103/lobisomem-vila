@@ -10,6 +10,10 @@ export class AmbienceEngine {
   private volume = 0.35;
   private ducked = false;
   private muted = false;
+  private isPreviewing = false;
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeVoiceSource: AudioBufferSourceNode | null = null;
+  private voicePlaybackResolver: (() => void) | null = null;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -31,10 +35,17 @@ export class AmbienceEngine {
     return this.ctx;
   }
 
+  private clearPreviewTimer(): void {
+    if (this.previewTimer !== null) {
+      clearTimeout(this.previewTimer);
+      this.previewTimer = null;
+    }
+  }
+
   async unlock(): Promise<void> {
     try {
       const ctx = this.ensureContext();
-      if (ctx && ctx.state === 'suspended') {
+      if (ctx && ctx.state !== 'running') {
         await ctx.resume();
       }
     } catch {
@@ -59,14 +70,20 @@ export class AmbienceEngine {
     this.applyAmbienceGain();
   }
 
-  private applyAmbienceGain(): void {
+  private applyAmbienceGain(timeConstant = 0.18): void {
     if (!this.ctx || !this.ambienceGain) return;
-    const base = this.mood === 'off' ? 0 : this.volume * 0.22;
+    const base = this.mood === 'off' ? 0 : this.volume * 0.34;
     const target = this.ducked ? base * 0.25 : base;
-    this.ambienceGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.18);
+    this.ambienceGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
   }
 
   setMood(nextMood: AmbienceMood): void {
+    this.clearPreviewTimer();
+    this.isPreviewing = false;
+    this.applyMood(nextMood);
+  }
+
+  private applyMood(nextMood: AmbienceMood): void {
     if (this.mood === nextMood && this.ambienceSource) {
       return;
     }
@@ -80,6 +97,10 @@ export class AmbienceEngine {
 
     const ctx = this.ensureContext();
     if (!ctx || !this.ambienceGain) return;
+
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => undefined);
+    }
 
     this.stopAmbienceNodes();
 
@@ -102,19 +123,19 @@ export class AmbienceEngine {
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = nextMood === 'night' ? 420 : nextMood === 'tension' ? 560 : 720;
+      filter.frequency.value = nextMood === 'night' ? 680 : nextMood === 'tension' ? 820 : 1050;
 
       noise.connect(filter);
       filter.connect(this.ambienceGain);
       noise.start();
       this.ambienceSource = noise;
 
-      // Drone suave de base
+      // Drone suave audível também em alto-falantes de celular
       const osc = ctx.createOscillator();
       const oscGain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.value = nextMood === 'night' ? 73.42 : nextMood === 'tension' ? 82.41 : 110;
-      oscGain.gain.value = 0.22;
+      osc.frequency.value = nextMood === 'night' ? 146.83 : nextMood === 'tension' ? 164.81 : 220;
+      oscGain.gain.value = 0.24;
       osc.connect(oscGain);
       oscGain.connect(this.ambienceGain);
       osc.start();
@@ -123,6 +144,46 @@ export class AmbienceEngine {
       this.applyAmbienceGain();
     } catch {
       // ignora erro de AudioContext bloqueado
+    }
+  }
+
+  previewVolume(volume: number): void {
+    const clamped = Math.min(1, Math.max(0, volume));
+    this.volume = clamped;
+    this.clearPreviewTimer();
+
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state !== 'running') {
+      void ctx.resume().catch(() => undefined);
+    }
+
+    if (clamped <= 0.001) {
+      if (this.isPreviewing) {
+        this.stopPreview();
+      } else {
+        this.applyAmbienceGain(0.04);
+      }
+      return;
+    }
+
+    if (this.mood === 'off') {
+      this.isPreviewing = true;
+      this.applyMood('night');
+    }
+    this.applyAmbienceGain(0.04);
+
+    if (this.isPreviewing) {
+      this.previewTimer = setTimeout(() => {
+        this.stopPreview();
+      }, 2600);
+    }
+  }
+
+  stopPreview(): void {
+    this.clearPreviewTimer();
+    if (this.isPreviewing) {
+      this.isPreviewing = false;
+      this.applyMood('off');
     }
   }
 
@@ -230,5 +291,82 @@ export class AmbienceEngine {
     } catch {
       // ignora erro de SFX
     }
+  }
+
+  setVoicePlaybackRate(rate: number): void {
+    if (this.activeVoiceSource) {
+      this.activeVoiceSource.playbackRate.value = rate;
+    }
+  }
+
+  stopVoicePlayback(): void {
+    const source = this.activeVoiceSource;
+    this.activeVoiceSource = null;
+    if (source) {
+      source.onended = null;
+      try {
+        source.stop();
+        source.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    const resolve = this.voicePlaybackResolver;
+    this.voicePlaybackResolver = null;
+    resolve?.();
+  }
+
+  async playWavBlob(wavBlob: Blob, rate: number): Promise<boolean> {
+    const ctx = this.ensureContext();
+    if (
+      !ctx ||
+      !this.masterGain ||
+      typeof ctx.decodeAudioData !== 'function' ||
+      typeof ctx.createBufferSource !== 'function' ||
+      typeof wavBlob.arrayBuffer !== 'function'
+    ) {
+      return false;
+    }
+
+    if (ctx.state !== 'running') {
+      await ctx.resume();
+    }
+
+    const raw = await wavBlob.arrayBuffer();
+    const audioBuffer = await ctx.decodeAudioData(raw.slice(0));
+
+    this.stopVoicePlayback();
+
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.playbackRate.value = rate;
+    source.connect(this.masterGain);
+    this.activeVoiceSource = source;
+
+    await new Promise<void>((resolve) => {
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        if (this.activeVoiceSource === source) {
+          this.activeVoiceSource = null;
+        }
+        if (this.voicePlaybackResolver === done) {
+          this.voicePlaybackResolver = null;
+        }
+        try {
+          source.disconnect();
+        } catch {
+          // ignore
+        }
+        resolve();
+      };
+
+      this.voicePlaybackResolver = done;
+      source.onended = done;
+      source.start(0);
+    });
+
+    return true;
   }
 }

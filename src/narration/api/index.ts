@@ -7,6 +7,7 @@ export type {
   PiperVoiceId,
   SfxKind,
   SpeakOptions,
+  SpeechTestResult,
   TtsBackend,
   TtsDownloadState,
   TtsDownloadStatus,

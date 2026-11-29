@@ -8,6 +8,8 @@ export class PiperTtsAdapter {
   private modulePromise: Promise<PiperModule> | null = null;
   private clipCache = new Map<string, Blob>();
   private pendingSynthesis = new Map<string, Promise<Blob>>();
+  private synthesisQueue: Promise<void> = Promise.resolve();
+  private loadedVoiceId: PiperVoiceId | null = null;
 
   private async loadModule(): Promise<PiperModule> {
     if (!this.modulePromise) {
@@ -67,22 +69,39 @@ export class PiperTtsAdapter {
       return inflight;
     }
 
-    const job = (async () => {
-      const tts = await this.loadModule();
-      const wavBlob = await tts.predict({
-        text: cleanText,
-        voiceId,
+    const job = new Promise<Blob>((resolve, reject) => {
+      const task = this.synthesisQueue.then(async () => {
+        const tts = await this.loadModule();
+        if (this.loadedVoiceId !== null && this.loadedVoiceId !== voiceId) {
+          const sessionCtor = (tts as unknown as { TtsSession?: { _instance?: unknown } })
+            .TtsSession;
+          if (sessionCtor && '_instance' in sessionCtor) {
+            sessionCtor._instance = null;
+          }
+        }
+        const wavBlob = await tts.predict({
+          text: cleanText,
+          voiceId,
+        });
+        this.loadedVoiceId = voiceId;
+
+        if (this.clipCache.size >= MAX_MEMORY_CLIPS) {
+          const oldestKey = this.clipCache.keys().next().value;
+          if (oldestKey) {
+            this.clipCache.delete(oldestKey);
+          }
+        }
+        this.clipCache.set(cacheKey, wavBlob);
+        return wavBlob;
       });
 
-      if (this.clipCache.size >= MAX_MEMORY_CLIPS) {
-        const oldestKey = this.clipCache.keys().next().value;
-        if (oldestKey) {
-          this.clipCache.delete(oldestKey);
-        }
-      }
-      this.clipCache.set(cacheKey, wavBlob);
-      return wavBlob;
-    })();
+      this.synthesisQueue = task.then(
+        () => undefined,
+        () => undefined,
+      );
+
+      task.then(resolve, reject);
+    });
 
     this.pendingSynthesis.set(cacheKey, job);
     try {

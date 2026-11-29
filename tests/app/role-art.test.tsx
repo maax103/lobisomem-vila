@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ROLE_IDS } from '../../src/domain/impl/roles';
 import { ROLE_ART_DATA } from '../../src/app/assets/roleArtData';
 import { AnimatedRoleArt } from '../../src/app/components/AnimatedRoleArt';
 
 describe('Artes vetorizadas e animações exclusivas dos 18 personagens', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('possui vetorização válida para todos os 18 papéis', () => {
     expect(Object.keys(ROLE_ART_DATA).sort()).toEqual([...ROLE_IDS].sort());
 
@@ -40,6 +44,54 @@ describe('Artes vetorizadas e animações exclusivas dos 18 personagens', () => 
       }
 
       unmount();
+    }
+  });
+
+  it('abre destaque em tela cheia e faz pouso suave até a carta final', () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<AnimatedRoleArt roleId="vidente" />);
+
+    const overlay = screen.getByTestId('role-spotlight-overlay');
+    expect(overlay).toHaveAttribute('data-spotlight-phase', 'spotlight');
+    expect(screen.getByTestId('role-spotlight-art')).toBeInTheDocument();
+    expect(screen.getByText('Vidente')).toBeInTheDocument();
+
+    fireEvent.click(overlay);
+    expect(screen.getByTestId('role-spotlight-overlay')).toHaveAttribute(
+      'data-spotlight-phase',
+      'docking',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(750);
+    });
+
+    expect(screen.queryByTestId('role-spotlight-overlay')).not.toBeInTheDocument();
+    expect(screen.getByTestId('role-animated-art').className).toContain('role-art-settled');
+
+    unmount();
+  });
+
+  it('pula o overlay em tela cheia quando prefers-reduced-motion está ativo', () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      const { unmount } = render(<AnimatedRoleArt roleId="lobisomem" />);
+      expect(screen.queryByTestId('role-spotlight-overlay')).not.toBeInTheDocument();
+      expect(screen.getByTestId('role-animated-art').className).not.toContain('opacity-0');
+      unmount();
+    } finally {
+      window.matchMedia = origMatchMedia;
     }
   });
 });

@@ -24,7 +24,12 @@ import {
 } from '../domain/impl/engine';
 import { adaptPresetToPlayerCount, getPresetById } from '../domain/impl/presets';
 import { getRoleDefinition } from '../domain/impl/roles';
-import type { NarrationPlaybackState, PiperVoiceId, TtsBackend } from '../narration/api';
+import type {
+  NarrationPlaybackState,
+  PiperVoiceId,
+  SpeechTestResult,
+  TtsBackend,
+} from '../narration/api';
 import { getSharedNarratorController } from '../narration/impl/narratorController';
 import {
   buildDawnSpeech,
@@ -151,7 +156,13 @@ export function App() {
   // Inicializa preferências de áudio e subscrição do narrador
   useEffect(() => {
     const prefs = loadAudioPreferences();
-    void narrator.init(prefs);
+    void narrator.init({
+      backend: prefs.backend,
+      voiceId: prefs.piperVoiceId,
+      rate: prefs.rate,
+      ambienceVolume: prefs.ambienceVolume,
+      sfxEnabled: prefs.sfxEnabled,
+    });
     const unsub = narrator.subscribe((next) => setNarrationState(next));
     return () => {
       unsub();
@@ -335,13 +346,25 @@ export function App() {
     setDeck(adaptPresetToPlayerCount(targetPreset, players.length));
   }
 
-  async function handleTestNarrator() {
-    await narrator.unlockAudio();
-    narrator.playSfx('night_howl');
-    await narrator.speak(buildNarratorTestPhrase());
-  }
+  const handleTestNarrator = useCallback((): Promise<SpeechTestResult> => {
+    void narrator.unlockAudio();
+    return narrator.testVoice(buildNarratorTestPhrase());
+  }, [narrator]);
+
+  const handlePreviewAmbienceVolume = useCallback(
+    (volume: number) => {
+      narrator.previewAmbienceVolume(volume);
+      persistAudioPrefs({ ambienceVolume: volume });
+    },
+    [narrator, persistAudioPrefs],
+  );
+
+  const handleStopAmbiencePreview = useCallback(() => {
+    narrator.stopAmbiencePreview();
+  }, [narrator]);
 
   function startMatchNow(roster: PlayerInput[]) {
+    narrator.stopAmbiencePreview();
     void narrator.unlockAudio();
     const updatedSaved = upsertSavedPlayers(roster, true);
     setSavedPlayers(updatedSaved);
@@ -594,15 +617,14 @@ export function App() {
             onRemovePiperVoice={(voiceId: PiperVoiceId) => {
               void narrator.removePiperVoice(voiceId);
             }}
-            onChangeAmbienceVolume={(volume) => {
-              narrator.setAmbienceVolume(volume);
-              persistAudioPrefs({ ambienceVolume: volume });
-            }}
+            onPreviewAmbienceVolume={handlePreviewAmbienceVolume}
+            onStopAmbiencePreview={handleStopAmbiencePreview}
             onToggleSfx={(enabled) => {
               narrator.setSfxEnabled(enabled);
               persistAudioPrefs({ sfxEnabled: enabled });
             }}
-            onTestNarrator={() => void handleTestNarrator()}
+            onTestNarrator={handleTestNarrator}
+            webSpeechDiagnostics={narrator.getWebSpeechDiagnostics()}
             onOpenEncyclopedia={() => setEncyclopediaOpen(true)}
             onStartMatch={() => startMatchNow(players)}
           />

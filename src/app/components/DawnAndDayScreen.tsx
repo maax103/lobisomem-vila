@@ -529,7 +529,7 @@ export function DawnAndDayScreen(props: DawnAndDayScreenProps) {
                     />
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-white truncate">{dead.name}</p>
-                      <p className="text-xs text-rose-200 truncate">
+                      <p className="text-xs text-rose-200 leading-snug break-words">
                         {dead.eliminationCause ?? 'Eliminado'}
                       </p>
                     </div>

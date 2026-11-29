@@ -26,9 +26,14 @@ describe('Fluxo completo da interface mobile-first', () => {
       expect(summary.className).not.toContain('truncate');
     }
 
-    // Na aba Voz & Mesa, a revelação de quem for votado começa desligada por padrão
+    // Na aba Voz & Mesa, verifica opção oculta de votado, feedback ao testar em Só Texto e cabeçalho fixo do som ambiente
     await user.click(screen.getByRole('button', { name: /Voz & Mesa/i }));
     expect(screen.getByTestId('toggle-reveal-voted-role')).not.toBeChecked();
+    expect(screen.getByTestId('ambience-volume-value').className).toContain('tabular-nums');
+
+    await user.click(screen.getByRole('button', { name: 'Só Texto' }));
+    await user.click(screen.getByTestId('test-narrator-btn'));
+    expect(screen.getByTestId('voice-test-feedback')).toHaveTextContent(/Só Texto/i);
 
     // Inicia partida no modo padrão Passar o Celular: pula revelação separada e cai direto na Noite 1
     await user.click(screen.getByTestId('start-match-btn'));
@@ -61,7 +66,14 @@ describe('Fluxo completo da interface mobile-first', () => {
     }
 
     expect(screen.getByText('Amanhecer na Vila')).toBeInTheDocument();
+    const dawnCaption = screen.getByTestId('narrator-caption');
+    expect(dawnCaption.className).not.toContain('line-clamp-');
+    expect(dawnCaption.className).not.toContain('truncate');
+
     await user.click(screen.getByTestId('open-debate-btn'));
+    const debateCaption = screen.getByTestId('narrator-caption');
+    expect(debateCaption.className).not.toContain('line-clamp-');
+    expect(debateCaption.className).not.toContain('truncate');
     await user.click(screen.getByTestId('go-to-vote-btn'));
     expect(screen.getByTestId('vote-reveal-rule-badge')).toHaveTextContent(/permanece em segredo/i);
 
