@@ -190,6 +190,14 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
       await page.getByTestId('unlock-pass-turn-btn').click();
       await expect(page.getByTestId('first-night-role-card')).toBeVisible();
 
+      const artBtn = page.getByTestId('role-animated-art');
+      await expect(artBtn).toBeVisible();
+      const artSvg = artBtn.locator('svg').last();
+      await expect(artSvg.locator('path').first()).toBeVisible();
+      const artBox = await artSvg.boundingBox();
+      expect(artBox).not.toBeNull();
+      expect((artBox?.width ?? 0) > 40 && (artBox?.height ?? 0) > 40).toBe(true);
+
       const actionKind = await page
         .getByTestId('pass-turn-action-kind')
         .getAttribute('data-action');

@@ -11,6 +11,7 @@ import type {
 import { getAlivePlayers, rollGirlSpyClue } from '../../domain/impl/engine';
 import { getRoleDefinition, isPackWolfRole } from '../../domain/impl/roles';
 import type { NarrationPlaybackState } from '../../narration/api';
+import { AnimatedRoleArt } from './AnimatedRoleArt';
 import { NarratorBar } from './NarratorBar';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
@@ -529,27 +530,26 @@ function PassNightTurnContent({
         {/* Carta completa na 1ª noite (ou resumo + expandir nas seguintes) */}
         {isFirstNight ? (
           <div
-            className={`rounded-2xl border p-4 space-y-2.5 ${FACTION_CARD_STYLE[role.faction]}`}
+            className={`rounded-2xl border p-4 space-y-3 ${FACTION_CARD_STYLE[role.faction]}`}
             data-testid="first-night-role-card"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-3xl shrink-0">{role.emoji}</span>
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">
-                    {role.faction === 'alcateia'
-                      ? 'Sua função • Alcateia'
-                      : role.faction === 'vila'
-                        ? 'Sua função • Aldeia'
-                        : 'Sua função • Papel Neutro'}
-                  </p>
-                  <h2
-                    className="text-lg font-black text-white leading-tight"
-                    data-testid="pass-turn-role-title"
-                  >
-                    {role.name}
-                  </h2>
-                </div>
+            <AnimatedRoleArt roleId={role.id} size="lg" />
+
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">
+                  {role.faction === 'alcateia'
+                    ? 'Sua função • Alcateia'
+                    : role.faction === 'vila'
+                      ? 'Sua função • Aldeia'
+                      : 'Sua função • Papel Neutro'}
+                </p>
+                <h2
+                  className="text-lg font-black text-white leading-tight"
+                  data-testid="pass-turn-role-title"
+                >
+                  {role.emoji} {role.name}
+                </h2>
               </div>
               <span
                 className="rounded-lg bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-slate-200 shrink-0"

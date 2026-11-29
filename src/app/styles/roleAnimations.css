@@ -1,0 +1,723 @@
+/* Passagem de contorno + preenchimento caligráfico nas revelações de personagens */
+@keyframes roleStrokeDraw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  72% {
+    stroke-dashoffset: 0;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.42;
+  }
+}
+
+@keyframes roleInkReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes roleAuraBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  45% {
+    opacity: 0.52;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+}
+
+/* Ornamentos de fundo */
+@keyframes roleRingSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes roleRingRipple {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes roleSparkTwinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes roleBubbleRise {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.75);
+  }
+  35% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scale(1.1);
+  }
+}
+
+@keyframes roleReticleLock {
+  0% {
+    opacity: 0;
+    transform: scale(1.38) rotate(-25deg);
+  }
+  55% {
+    opacity: 0.9;
+    transform: scale(0.96) rotate(0deg);
+  }
+  100% {
+    opacity: 0.65;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes roleFlameFlicker {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.96) translateY(0);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.04) translateY(-2px);
+  }
+}
+
+@keyframes roleDualitySpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+/* 18 animações individuais de entrada + respiro vivo */
+@keyframes animLobisomemIn {
+  0% {
+    opacity: 0;
+    transform: translate(-14px, 10px) scale(0.84) rotate(-5deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(3px, -2px) scale(1.05) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes animLobisomemIdle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.025) translateY(-2px) rotate(-0.8deg);
+  }
+}
+
+@keyframes animLobisomemAlfaIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(1.22);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(3px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes animLobisomemAlfaIdle {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035) translateY(-1.5px);
+  }
+}
+
+@keyframes animLobisomemSolitarioIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.86) rotate(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes animLobisomemSolitarioIdle {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1.5deg);
+  }
+}
+
+@keyframes animLacaioIn {
+  0% {
+    opacity: 0;
+    transform: translateX(12px) scale(0.9) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes animLacaioIdle {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  50% {
+    transform: translateX(-2px) rotate(-1.6deg);
+  }
+}
+
+@keyframes animAldeaoIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes animAldeaoIdle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2.5px) scale(1.015);
+  }
+}
+
+@keyframes animVidenteIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes animVidenteIdle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes animVidenteAprendizIn {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.86);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes animGuardiaoIn {
+  0% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes animGuardiaoIdle {
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.02) translateY(-1.5px);
+  }
+}
+
+@keyframes animBruxaIn {
+  0% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(0.84);
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(2deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes animBruxaIdle {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(1.5deg);
+  }
+}
+
+@keyframes animCacadorIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-16px) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(4px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes animCacadorIdle {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(2.5px) scale(1.015);
+  }
+}
+
+@keyframes animMacomIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) rotate(10deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes animMacomIdle {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.018);
+  }
+}
+
+@keyframes animPrefeitoIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes animPrefeitoIdle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2.5px) scale(1.015);
+  }
+}
+
+@keyframes animMenininhaIn {
+  0% {
+    opacity: 0;
+    transform: translate(-12px, 6px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes animMenininhaIdle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(-2.2deg) translateY(-1.5px);
+  }
+  70% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes animAnciaoIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes animAnciaoIdle {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02) translateY(-2px);
+  }
+}
+
+@keyframes animCupidoIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.84) rotate(-6deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.04) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes animCupidoIdle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.03);
+  }
+}
+
+@keyframes animBoboIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.74) rotate(-14deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.07) rotate(7deg);
+  }
+  80% {
+    transform: scale(0.97) rotate(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes animBoboIdle {
+  0%,
+  100% {
+    transform: rotate(-1.5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(2.4deg) translateY(-3px);
+  }
+}
+
+@keyframes animAmaldicoadoIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translateX(-4px);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.02) translateX(4px);
+  }
+  55% {
+    transform: scale(0.98) translateX(-3px);
+  }
+  80% {
+    transform: scale(1.01) translateX(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateX(0);
+  }
+}
+
+@keyframes animAmaldicoadoIdle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  45% {
+    transform: rotate(-1deg) scale(1.025);
+  }
+  75% {
+    transform: rotate(1.2deg) scale(1);
+  }
+}
+
+@keyframes animLiderCultoIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes animLiderCultoIdle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.02);
+  }
+}
+
+.role-art-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: roleStrokeDraw 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.role-art-fill {
+  transform-origin: center;
+  animation: roleInkReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.34s both;
+}
+
+.role-aura-burst {
+  animation: roleAuraBurst 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.role-ring-spin {
+  transform-origin: center;
+  animation: roleRingSpin 18s linear infinite;
+}
+
+.role-duality-spin {
+  transform-origin: center;
+  animation: roleDualitySpin 14s linear infinite;
+}
+
+.role-ring-ripple {
+  transform-origin: center;
+  animation: roleRingRipple 2.6s ease-out infinite;
+}
+
+.role-spark-twinkle {
+  transform-origin: center;
+  animation: roleSparkTwinkle 2.4s ease-in-out infinite;
+}
+
+.role-bubble-rise {
+  animation: roleBubbleRise 2.4s ease-in infinite;
+}
+
+.role-reticle-lock {
+  transform-origin: center;
+  animation: roleReticleLock 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.role-flame-flicker {
+  transform-origin: center;
+  animation: roleFlameFlicker 1.8s ease-in-out infinite;
+}
+
+.role-anim-lobisomem {
+  animation:
+    animLobisomemIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animLobisomemIdle 3.2s ease-in-out 0.7s infinite;
+}
+
+.role-anim-lobisomem_alfa {
+  animation:
+    animLobisomemAlfaIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animLobisomemAlfaIdle 2.8s ease-in-out 0.65s infinite;
+}
+
+.role-anim-lobisomem_solitario {
+  animation:
+    animLobisomemSolitarioIn 0.75s ease-out both,
+    animLobisomemSolitarioIdle 4.2s ease-in-out 0.8s infinite;
+}
+
+.role-anim-lacaio {
+  animation:
+    animLacaioIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animLacaioIdle 3.6s ease-in-out 0.7s infinite;
+}
+
+.role-anim-aldeao {
+  animation:
+    animAldeaoIn 0.65s ease-out both,
+    animAldeaoIdle 3.8s ease-in-out 0.7s infinite;
+}
+
+.role-anim-vidente {
+  animation:
+    animVidenteIn 0.7s ease-out both,
+    animVidenteIdle 3.6s ease-in-out 0.75s infinite;
+}
+
+.role-anim-vidente_aprendiz {
+  animation:
+    animVidenteAprendizIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animVidenteIdle 3.4s ease-in-out 0.75s infinite;
+}
+
+.role-anim-guardiao {
+  animation:
+    animGuardiaoIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animGuardiaoIdle 3.5s ease-in-out 0.6s infinite;
+}
+
+.role-anim-bruxa {
+  animation:
+    animBruxaIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animBruxaIdle 3.8s ease-in-out 0.75s infinite;
+}
+
+.role-anim-cacador {
+  animation:
+    animCacadorIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animCacadorIdle 3.1s ease-in-out 0.6s infinite;
+}
+
+.role-anim-macom {
+  animation:
+    animMacomIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animMacomIdle 4s ease-in-out 0.65s infinite;
+}
+
+.role-anim-prefeito {
+  animation:
+    animPrefeitoIn 0.65s ease-out both,
+    animPrefeitoIdle 3.8s ease-in-out 0.7s infinite;
+}
+
+.role-anim-menininha {
+  animation:
+    animMenininhaIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animMenininhaIdle 3.2s ease-in-out 0.7s infinite;
+}
+
+.role-anim-anciao {
+  animation:
+    animAnciaoIn 0.75s ease-out both,
+    animAnciaoIdle 4.4s ease-in-out 0.8s infinite;
+}
+
+.role-anim-cupido {
+  animation:
+    animCupidoIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animCupidoIdle 3.2s ease-in-out 0.7s infinite;
+}
+
+.role-anim-bobo_da_corte {
+  animation:
+    animBoboIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animBoboIdle 2.9s ease-in-out 0.8s infinite;
+}
+
+.role-anim-amaldicoado {
+  animation:
+    animAmaldicoadoIn 0.65s ease-out both,
+    animAmaldicoadoIdle 3.2s ease-in-out 0.7s infinite;
+}
+
+.role-anim-lider_culto {
+  animation:
+    animLiderCultoIn 0.8s ease-out both,
+    animLiderCultoIdle 3.6s ease-in-out 0.85s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .role-art-stroke,
+  .role-art-fill,
+  .role-aura-burst,
+  .role-ring-spin,
+  .role-duality-spin,
+  .role-ring-ripple,
+  .role-spark-twinkle,
+  .role-bubble-rise,
+  .role-reticle-lock,
+  .role-flame-flicker,
+  [class*="role-anim-"] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}

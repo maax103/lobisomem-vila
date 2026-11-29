@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ROLE_IDS } from '../../src/domain/impl/roles';
+import { ROLE_ART_DATA } from '../../src/app/assets/roleArtData';
+import { AnimatedRoleArt } from '../../src/app/components/AnimatedRoleArt';
+
+describe('Artes vetorizadas e animações exclusivas dos 18 personagens', () => {
+  it('possui vetorização válida para todos os 18 papéis', () => {
+    expect(Object.keys(ROLE_ART_DATA).sort()).toEqual([...ROLE_IDS].sort());
+
+    for (const roleId of ROLE_IDS) {
+      const entry = ROLE_ART_DATA[roleId];
+      expect(entry.viewBox).toBe('0 0 512 512');
+      expect(entry.paths.length).toBeGreaterThan(0);
+      for (const pathData of entry.paths) {
+        expect(pathData.length).toBeGreaterThan(100);
+      }
+    }
+  });
+
+  it('renderiza arte vetorizada, contorno animado e classe exclusiva para cada personagem com replay ao toque', async () => {
+    const user = userEvent.setup();
+
+    for (const roleId of ROLE_IDS) {
+      const { container, unmount } = render(<AnimatedRoleArt roleId={roleId} />);
+      const button = screen.getByTestId('role-animated-art');
+      expect(button).toHaveAttribute('data-role-art', roleId);
+      expect(container.querySelector('svg')).not.toBeNull();
+      expect(container.querySelector('.role-art-stroke')).not.toBeNull();
+      expect(container.querySelector('.role-art-fill')).not.toBeNull();
+      expect(container.querySelector(`.role-anim-${roleId}`)).not.toBeNull();
+
+      if (roleId === 'lobisomem') {
+        const beforeWrapper = container.querySelector(`.role-anim-${roleId}`);
+        await user.click(button);
+        const afterWrapper = container.querySelector(`.role-anim-${roleId}`);
+        expect(afterWrapper).not.toBeNull();
+        expect(afterWrapper).not.toBe(beforeWrapper);
+      }
+
+      unmount();
+    }
+  });
+});

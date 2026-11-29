@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Eye, EyeOff, Hand, ShieldAlert, Users } from 'lucide-react';
 import type { GameState } from '../../domain/api';
 import { getRoleDefinition } from '../../domain/impl/roles';
+import { AnimatedRoleArt } from './AnimatedRoleArt';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
 interface RoleRevealScreenProps {
@@ -150,8 +151,8 @@ export function RoleRevealScreen({
               className={`mt-6 rounded-2xl border p-5 text-center transition ${FACTION_COLOR[role.faction]}`}
               data-testid="revealed-role-card"
             >
-              <div className="text-5xl">{role.emoji}</div>
-              <p className="mt-2 text-[11px] font-bold uppercase tracking-widest opacity-80">
+              <AnimatedRoleArt roleId={role.id} size="lg" />
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-widest opacity-80">
                 {role.faction === 'alcateia'
                   ? 'Alcateia'
                   : role.faction === 'vila'
