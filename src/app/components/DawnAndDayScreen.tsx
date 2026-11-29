@@ -533,15 +533,24 @@ export function DawnAndDayScreen(props: DawnAndDayScreenProps) {
               ? 'Todos sobrevivem para debater hoje.'
               : `${deadPlayers.length} jogador(es) não resistiram à noite.`}
           </p>
+          <p
+            className="mt-3 rounded-xl border border-slate-700/80 bg-[#080B13]/80 px-3 py-1.5 text-[11px] font-semibold text-slate-300"
+            data-testid="dawn-reveal-rule-badge"
+          >
+            {state.config.revealDeadRole
+              ? 'Regra da mesa: o papel de quem morreu será revelado.'
+              : 'Regra da mesa: o papel de quem morreu permanece em segredo.'}
+          </p>
         </div>
 
         {deadPlayers.length > 0 && (
           <div className="space-y-2">
             {deadPlayers.map((dead) => {
-              const role = getRoleDefinition(dead.initialRole);
+              const role = getRoleDefinition(dead.currentRole);
               return (
                 <div
                   key={dead.id}
+                  data-testid={`dead-player-card-${dead.id}`}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/20 p-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -558,9 +567,21 @@ export function DawnAndDayScreen(props: DawnAndDayScreenProps) {
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-xl bg-black/40 px-2.5 py-1 text-xs font-semibold text-slate-200">
-                    {role.emoji} {role.name}
-                  </span>
+                  {state.config.revealDeadRole ? (
+                    <span
+                      data-testid={`dead-player-role-${dead.id}`}
+                      className="shrink-0 rounded-xl bg-black/40 px-2.5 py-1 text-xs font-semibold text-slate-200"
+                    >
+                      {role.emoji} {role.name}
+                    </span>
+                  ) : (
+                    <span
+                      data-testid={`dead-player-role-${dead.id}`}
+                      className="shrink-0 rounded-xl border border-slate-700/70 bg-black/40 px-2.5 py-1 text-[11px] font-semibold text-slate-400"
+                    >
+                      Papel em segredo
+                    </span>
+                  )}
                 </div>
               );
             })}

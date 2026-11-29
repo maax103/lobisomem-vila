@@ -257,9 +257,22 @@ describe('Motor de regras do Lobisomem (18 papéis)', () => {
       'passar_celular',
     );
 
-    // Não existe rodada separada de revelação; entra direto em night_intro e revealVotedRole é false por padrão
+    // Não existe rodada separada de revelação; entra direto em night_intro e ambos toggles de revelação são false por padrão
     expect(state.phase).toBe('night_intro');
     expect(state.config.revealVotedRole).toBe(false);
+    expect(state.config.revealDeadRole).toBe(false);
+
+    const revealedConfigMatch = createMatch({
+      players: makePlayers(5),
+      deck: { lobisomem: 1, vidente: 1, aldeao: 3 },
+      config: {
+        mode: 'moderador',
+        presetId: 'personalizado',
+        debateSeconds: 180,
+        revealDeadRole: true,
+      },
+    });
+    expect(revealedConfigMatch.config.revealDeadRole).toBe(true);
 
     // Inicia Noite 1: passa em ordem exata dos 8 jogadores
     state = startNight(state);

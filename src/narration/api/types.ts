@@ -64,6 +64,7 @@ export interface NightCueInput {
 export interface DawnNarrationInput {
   round: number;
   victimNames: string[];
+  revealedVictims?: Array<{ name: string; roleName: string }>;
   savedFromAttack: boolean;
   elderSurvived: boolean;
   mode?: NarrationMode;

@@ -594,6 +594,7 @@ export function createMatch(options: CreateMatchOptions): GameState {
     config: {
       ...config,
       revealVotedRole: Boolean(config.revealVotedRole),
+      revealDeadRole: Boolean(config.revealDeadRole),
     },
     phase: isPassPhoneMode ? 'night_intro' : 'role_reveal',
     round: 1,

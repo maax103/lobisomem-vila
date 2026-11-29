@@ -250,6 +250,7 @@ export interface GameConfig {
   presetId: PresetId;
   debateSeconds: number;
   revealVotedRole?: boolean;
+  revealDeadRole?: boolean;
 }
 
 export interface GameState {

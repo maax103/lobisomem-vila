@@ -53,6 +53,7 @@ interface SetupScreenProps {
   mode: GameMode;
   debateSeconds: number;
   revealVotedRole: boolean;
+  revealDeadRole: boolean;
   narration: NarrationPlaybackState;
   onAddPlayer: (name: string, avatar: PlayerAvatar) => void;
   onUpdatePlayerName: (playerId: string, name: string) => void;
@@ -69,6 +70,7 @@ interface SetupScreenProps {
   onChangeMode: (mode: GameMode) => void;
   onChangeDebateSeconds: (seconds: number) => void;
   onToggleRevealVotedRole: (enabled: boolean) => void;
+  onToggleRevealDeadRole: (enabled: boolean) => void;
   onChangeBackend: (backend: TtsBackend) => void;
   onChangePiperVoice: (voiceId: PiperVoiceId) => void;
   onDownloadPiperVoice: (voiceId: PiperVoiceId) => void;
@@ -102,6 +104,7 @@ export function SetupScreen(props: SetupScreenProps) {
     mode,
     debateSeconds,
     revealVotedRole,
+    revealDeadRole,
     narration,
     onAddPlayer,
     onUpdatePlayerName,
@@ -118,6 +121,7 @@ export function SetupScreen(props: SetupScreenProps) {
     onChangeMode,
     onChangeDebateSeconds,
     onToggleRevealVotedRole,
+    onToggleRevealDeadRole,
     onChangeBackend,
     onChangePiperVoice,
     onDownloadPiperVoice,
@@ -751,6 +755,24 @@ export function SetupScreen(props: SetupScreenProps) {
                   checked={revealVotedRole}
                   onChange={(e) => onToggleRevealVotedRole(e.target.checked)}
                   data-testid="toggle-reveal-voted-role"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-amber-400"
+                />
+              </label>
+
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-[#080B13] px-3.5 py-3 text-left">
+                <div className="min-w-0">
+                  <span className="block text-xs font-bold text-white">
+                    Revelar papel de quem morreu
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-400 leading-relaxed">
+                    Desligado por padrão: mantém em segredo o papel de quem morrer à noite ou por poderes (revelado só no fim do jogo).
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={revealDeadRole}
+                  onChange={(e) => onToggleRevealDeadRole(e.target.checked)}
+                  data-testid="toggle-reveal-dead-role"
                   className="mt-0.5 h-4 w-4 shrink-0 accent-amber-400"
                 />
               </label>

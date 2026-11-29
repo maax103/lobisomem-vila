@@ -145,6 +145,7 @@ export function App() {
   const [mode, setMode] = useState<GameMode>('passar_celular');
   const [debateSeconds, setDebateSeconds] = useState<number>(300);
   const [revealVotedRole, setRevealVotedRole] = useState<boolean>(false);
+  const [revealDeadRole, setRevealDeadRole] = useState<boolean>(false);
 
   const [matchState, setMatchState] = useState<GameState | null>(null);
   const [narrationState, setNarrationState] = useState<NarrationPlaybackState>(() =>
@@ -411,6 +412,7 @@ export function App() {
         presetId,
         debateSeconds,
         revealVotedRole,
+        revealDeadRole,
       },
     });
     recordedVictoryMatchIdRef.current = null;
@@ -437,13 +439,21 @@ export function App() {
         { prefetchNextText: nextCue },
       );
     } else if (nextState.phase === 'dawn_report' && nextState.dawnReport) {
-      const victimNames = nextState.dawnReport.deadPlayerIds
-        .map((id) => nextState.players.find((p) => p.id === id)?.name)
-        .filter((name): name is string => Boolean(name));
+      const deadPlayers = nextState.dawnReport.deadPlayerIds
+        .map((id) => nextState.players.find((p) => p.id === id))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p));
+      const victimNames = deadPlayers.map((p) => p.name);
+      const revealedVictims = nextState.config.revealDeadRole
+        ? deadPlayers.map((p) => ({
+            name: p.name,
+            roleName: getRoleDefinition(p.currentRole).name,
+          }))
+        : undefined;
       void narrator.speak(
         buildDawnSpeech({
           round: nextState.round,
           victimNames,
+          revealedVictims,
           savedFromAttack: nextState.dawnReport.savedFromAttack,
           elderSurvived: nextState.dawnReport.elderSurvived,
           mode: nextState.config.mode,
@@ -587,8 +597,12 @@ export function App() {
     if (nextState.phase === 'dawn_report' && nextState.dawnReport) {
       announceNightStep(nextState);
     } else if (nextState.phase === 'night_intro') {
+      const shotRoleNote =
+        nextState.config.revealDeadRole && target
+          ? `Seu papel revelado é ${getRoleDefinition(target.currentRole).name}.`
+          : 'O papel permanece em segredo.';
       void narrator.speak(
-        `O último tiro do Caçador atingiu ${target?.name ?? 'um sobrevivente'}. ${buildNightIntroSpeech(nextState.round, nextState.config.mode)}`,
+        `O último tiro do Caçador atingiu ${target?.name ?? 'um sobrevivente'}. ${shotRoleNote} ${buildNightIntroSpeech(nextState.round, nextState.config.mode)}`,
         { sfxBefore: 'elimination' },
       );
     }
@@ -620,6 +634,7 @@ export function App() {
             mode={mode}
             debateSeconds={debateSeconds}
             revealVotedRole={revealVotedRole}
+            revealDeadRole={revealDeadRole}
             narration={narrationState}
             onAddPlayer={handleAddPlayer}
             onUpdatePlayerName={handleUpdatePlayerName}
@@ -636,6 +651,7 @@ export function App() {
             onChangeMode={setMode}
             onChangeDebateSeconds={setDebateSeconds}
             onToggleRevealVotedRole={setRevealVotedRole}
+            onToggleRevealDeadRole={setRevealDeadRole}
             onChangeBackend={(backend: TtsBackend) => {
               narrator.setBackend(backend);
               persistAudioPrefs({ backend });

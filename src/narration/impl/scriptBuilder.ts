@@ -106,9 +106,22 @@ export function buildDawnSpeech(input: DawnNarrationInput): string {
       parts.push('A madrugada foi tranquila e ninguém foi eliminado.');
     }
   } else if (input.victimNames.length === 1) {
-    parts.push(`Infelizmente, a vila acordou sem ${input.victimNames[0]}.`);
+    const revealed = input.revealedVictims?.[0];
+    if (revealed) {
+      parts.push(`Infelizmente, a vila acordou sem ${revealed.name}. Seu papel revelado é ${revealed.roleName}.`);
+    } else {
+      parts.push(`Infelizmente, a vila acordou sem ${input.victimNames[0]}. O papel permanece em segredo.`);
+    }
+  } else if (input.revealedVictims && input.revealedVictims.length > 0) {
+    parts.push(
+      `Uma noite trágica: a vila perdeu ${formatNameList(
+        input.revealedVictims.map((victim) => `${victim.name} (${victim.roleName})`),
+      )}.`,
+    );
   } else {
-    parts.push(`Uma noite trágica: a vila perdeu ${formatNameList(input.victimNames)}.`);
+    parts.push(
+      `Uma noite trágica: a vila perdeu ${formatNameList(input.victimNames)}. Os papéis permanecem em segredo.`,
+    );
   }
 
   if (input.convertedToWolf) {

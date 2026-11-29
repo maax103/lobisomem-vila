@@ -26,10 +26,11 @@ describe('Fluxo completo da interface mobile-first', () => {
       expect(summary.className).not.toContain('truncate');
     }
 
-    // Na aba Voz & Mesa, verifica opção oculta de votado, barra fixa inferior, feedback ao testar e cabeçalho fixo do som ambiente
+    // Na aba Voz & Mesa, verifica opções ocultas por padrão, barra fixa inferior, feedback ao testar e cabeçalho fixo do som ambiente
     expect(screen.getByTestId('bottom-action-bar')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Voz & Mesa/i }));
     expect(screen.getByTestId('toggle-reveal-voted-role')).not.toBeChecked();
+    expect(screen.getByTestId('toggle-reveal-dead-role')).not.toBeChecked();
     expect(screen.getByTestId('ambience-volume-value').className).toContain('tabular-nums');
 
     await user.click(screen.getByRole('button', { name: 'Só Texto' }));
@@ -69,6 +70,10 @@ describe('Fluxo completo da interface mobile-first', () => {
     }
 
     expect(screen.getByText('Amanhecer na Vila')).toBeInTheDocument();
+    expect(screen.getByTestId('dawn-reveal-rule-badge')).toHaveTextContent(/permanece em segredo/i);
+    for (const roleBadge of screen.queryAllByTestId(/^dead-player-role-/)) {
+      expect(roleBadge).toHaveTextContent('Papel em segredo');
+    }
     expect(screen.getByTestId('bottom-action-bar')).toBeInTheDocument();
     const dawnCaption = screen.getByTestId('narrator-caption');
     expect(dawnCaption.className).not.toContain('line-clamp-');
@@ -239,5 +244,84 @@ describe('Fluxo completo da interface mobile-first', () => {
     // Ao iniciar a Noite 1, o 1º turno chama exatamente Carla
     await user.click(screen.getByTestId('begin-night-steps-btn'));
     expect(screen.getByTestId('pass-turn-player-name')).toHaveTextContent('Carla');
+  });
+
+  async function runModeratorNightWithGuaranteedKill(
+    user: ReturnType<typeof userEvent.setup>,
+    revealDeadRole: boolean,
+  ) {
+    const view = render(<App />);
+    await user.click(screen.getByRole('button', { name: /Voz & Mesa/i }));
+    const deadToggle = screen.getByTestId('toggle-reveal-dead-role');
+    expect(deadToggle).not.toBeChecked();
+    if (revealDeadRole) {
+      await user.click(deadToggle);
+      expect(deadToggle).toBeChecked();
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Só Texto' }));
+    await user.click(screen.getByRole('button', { name: /Modo Moderador/i }));
+    await user.click(screen.getByTestId('start-match-btn'));
+    await user.click(screen.getByRole('button', { name: /Ir direto p\/ Noite 1/i }));
+    await user.click(screen.getByTestId('begin-night-steps-btn'));
+
+    let guardedTestId: string | null = null;
+    let guard = 0;
+    while (screen.queryByText('Amanhecer na Vila') === null && guard < 12) {
+      guard++;
+      if (screen.queryByText('Último Tiro do Caçador')) {
+        await user.click(screen.getAllByTestId(/^hunter-target-/)[0]!);
+        await user.click(screen.getByTestId('confirm-hunter-shot-btn'));
+        continue;
+      }
+
+      const stepTitle = screen.getByTestId('night-step-title').textContent ?? '';
+      if (stepTitle.includes('Guardião')) {
+        const firstTarget = screen.getAllByTestId(/^night-target-/)[0]!;
+        guardedTestId = firstTarget.getAttribute('data-testid');
+        await user.click(firstTarget);
+        await user.click(screen.getByTestId('confirm-night-step-btn'));
+      } else if (stepTitle.includes('Alcateia')) {
+        const targets = screen.getAllByTestId(/^night-target-/);
+        const unguarded =
+          targets.find((el) => el.getAttribute('data-testid') !== guardedTestId) ?? targets[0]!;
+        await user.click(unguarded);
+        await user.click(screen.getByTestId('confirm-night-step-btn'));
+      } else if (stepTitle.includes('Vidente')) {
+        await user.click(screen.getAllByTestId(/^night-target-/)[0]!);
+        await user.click(screen.getByTestId('seer-reveal-btn'));
+        await user.click(screen.getByTestId('confirm-night-step-btn'));
+      } else {
+        await user.click(screen.getByTestId('confirm-night-step-btn'));
+      }
+    }
+
+    expect(screen.getByText('Amanhecer na Vila')).toBeInTheDocument();
+    return view;
+  }
+
+  it('mantém papel de quem morreu oculto por padrão no amanhecer e revela quando habilitado', async () => {
+    const user1 = userEvent.setup();
+    const firstView = await runModeratorNightWithGuaranteedKill(user1, false);
+    expect(screen.getByTestId('dawn-reveal-rule-badge')).toHaveTextContent(/permanece em segredo/i);
+    const hiddenBadges = screen.getAllByTestId(/^dead-player-role-/);
+    expect(hiddenBadges.length).toBeGreaterThanOrEqual(1);
+    for (const badge of hiddenBadges) {
+      expect(badge).toHaveTextContent('Papel em segredo');
+    }
+    expect(screen.getByTestId('narrator-caption')).toHaveTextContent(/permanece(?:m)? em segredo/i);
+
+    firstView.unmount();
+    window.localStorage.clear();
+
+    const user2 = userEvent.setup();
+    await runModeratorNightWithGuaranteedKill(user2, true);
+    expect(screen.getByTestId('dawn-reveal-rule-badge')).toHaveTextContent(/será revelado/i);
+    const revealedBadges = screen.getAllByTestId(/^dead-player-role-/);
+    expect(revealedBadges.length).toBeGreaterThanOrEqual(1);
+    for (const badge of revealedBadges) {
+      expect(badge).not.toHaveTextContent(/Papel em segredo/i);
+    }
+    expect(screen.getByTestId('narrator-caption')).toHaveTextContent(/Seu papel revelado é|\(/i);
   });
 });

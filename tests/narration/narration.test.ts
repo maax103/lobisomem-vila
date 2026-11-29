@@ -34,6 +34,39 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
       elderSurvived: false,
     });
     expect(doubleLoss).toContain('Ana e Bruno');
+    expect(doubleLoss).toContain('papéis permanecem em segredo');
+
+    const singleSecret = buildDawnSpeech({
+      round: 1,
+      victimNames: ['Ana'],
+      savedFromAttack: false,
+      elderSurvived: false,
+    });
+    expect(singleSecret).toContain('sem Ana');
+    expect(singleSecret).toContain('papel permanece em segredo');
+
+    const singleRevealed = buildDawnSpeech({
+      round: 1,
+      victimNames: ['Ana'],
+      revealedVictims: [{ name: 'Ana', roleName: 'Vidente' }],
+      savedFromAttack: false,
+      elderSurvived: false,
+    });
+    expect(singleRevealed).toContain('sem Ana');
+    expect(singleRevealed).toContain('Seu papel revelado é Vidente');
+
+    const doubleRevealed = buildDawnSpeech({
+      round: 2,
+      victimNames: ['Ana', 'Bruno'],
+      revealedVictims: [
+        { name: 'Ana', roleName: 'Aldeão' },
+        { name: 'Bruno', roleName: 'Caçador' },
+      ],
+      savedFromAttack: false,
+      elderSurvived: false,
+    });
+    expect(doubleRevealed).toContain('Ana (Aldeão)');
+    expect(doubleRevealed).toContain('Bruno (Caçador)');
 
     expect(buildNightStepSpeech({ step: 'guardiao', round: 2 })).toContain('diferente');
     expect(buildVictorySpeech({ winnerTitle: 'Vitória da Vila!', reason: 'Todos os lobos caíram.' })).toContain(

@@ -15,6 +15,45 @@ async function expectFixedBottomButton(page: Page, btnTestId: string) {
   }
 }
 
+async function runModeratorNightUntilDawnWithKill(page: Page) {
+  let guardianTargetTestId: string | null = null;
+  for (let guard = 0; guard < 12; guard++) {
+    if (await page.getByRole('heading', { name: 'Amanhecer na Vila' }).isVisible()) break;
+    if (await page.getByText('Último Tiro do Caçador').isVisible()) {
+      await page.locator('[data-testid^="hunter-target-"]').first().click();
+      await page.getByTestId('confirm-hunter-shot-btn').click();
+      continue;
+    }
+
+    const title = (await page.getByTestId('night-step-title').textContent()) ?? '';
+    if (title.includes('Guardião')) {
+      const firstTarget = page.locator('[data-testid^="night-target-"]').first();
+      guardianTargetTestId = await firstTarget.getAttribute('data-testid');
+      await firstTarget.click();
+      await page.getByTestId('confirm-night-step-btn').click();
+    } else if (title.includes('Alcateia')) {
+      const targets = page.locator('[data-testid^="night-target-"]');
+      const count = await targets.count();
+      let chosenIdx = 0;
+      for (let i = 0; i < count; i++) {
+        const id = await targets.nth(i).getAttribute('data-testid');
+        if (id && id !== guardianTargetTestId) {
+          chosenIdx = i;
+          break;
+        }
+      }
+      await targets.nth(chosenIdx).click();
+      await page.getByTestId('confirm-night-step-btn').click();
+    } else if (title.includes('Vidente')) {
+      await page.locator('[data-testid^="night-target-"]').nth(1).click();
+      await page.getByTestId('seer-reveal-btn').click();
+      await page.getByTestId('confirm-night-step-btn').click();
+    } else {
+      await page.getByTestId('confirm-night-step-btn').click();
+    }
+  }
+}
+
 // PNG 1x1 válido em base64 para simular envio de foto da câmera/galeria
 const TINY_PNG_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAADklEQVR4nGNg+M9AAAoAAXUB/0e5/u8AAAAASUVORK5CYII=',
@@ -124,6 +163,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await page.getByRole('button', { name: 'Só Texto' }).click();
     await page.getByTestId('test-narrator-btn').click();
     await expect(page.getByTestId('voice-test-feedback')).toContainText(/Só Texto/i);
+    await expect(page.getByTestId('toggle-reveal-dead-role')).not.toBeChecked();
     await page.getByRole('button', { name: /Modo Moderador/i }).click();
 
     // Inicia partida
@@ -136,22 +176,16 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await expect(page.getByTestId('narrator-caption')).toContainText('primeira noite');
     await page.getByTestId('begin-night-steps-btn').click();
 
-    for (let guard = 0; guard < 10; guard++) {
-      if (await page.getByText('Amanhecer na Vila').isVisible()) break;
-      const title = (await page.getByTestId('night-step-title').textContent()) ?? '';
-      if (title.includes('Guardião') || title.includes('Alcateia')) {
-        await page.locator('[data-testid^="night-target-"]').first().click();
-        await page.getByTestId('confirm-night-step-btn').click();
-      } else if (title.includes('Vidente')) {
-        await page.locator('[data-testid^="night-target-"]').nth(1).click();
-        await page.getByTestId('seer-reveal-btn').click();
-        await page.getByTestId('confirm-night-step-btn').click();
-      } else {
-        await page.getByTestId('confirm-night-step-btn').click();
-      }
-    }
+    await runModeratorNightUntilDawnWithKill(page);
 
     await expect(page.getByText('Amanhecer na Vila')).toBeVisible();
+    await expect(page.getByTestId('dawn-reveal-rule-badge')).toContainText('permanece em segredo');
+    const deadRoleBadges = page.locator('[data-testid^="dead-player-role-"]');
+    const deadRoleCount = await deadRoleBadges.count();
+    expect(deadRoleCount).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < deadRoleCount; i++) {
+      await expect(deadRoleBadges.nth(i)).toHaveText('Papel em segredo');
+    }
     await page.getByTestId('open-debate-btn').click();
     await expect(page.getByTestId('debate-timer')).toBeVisible();
     await page.getByTestId('go-to-vote-btn').click();
@@ -218,6 +252,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await page.getByRole('button', { name: 'Só Texto' }).click();
     await expect(page.getByTestId('mode-passar-celular-btn')).toContainText('Padrão');
     await expect(page.getByTestId('toggle-reveal-voted-role')).not.toBeChecked();
+    await expect(page.getByTestId('toggle-reveal-dead-role')).not.toBeChecked();
 
     // Ao iniciar partida, vai direto para a Noite 1 (sem etapa separada de só revelar cartas)
     await page.getByTestId('start-match-btn').click();
@@ -329,6 +364,12 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     }
 
     await expect(page.getByRole('heading', { name: 'Amanhecer na Vila' })).toBeVisible();
+    await expect(page.getByTestId('dawn-reveal-rule-badge')).toContainText('permanece em segredo');
+    const dawnDeadRoleBadges = page.locator('[data-testid^="dead-player-role-"]');
+    const dawnDeadRoleCount = await dawnDeadRoleBadges.count();
+    for (let i = 0; i < dawnDeadRoleCount; i++) {
+      await expect(dawnDeadRoleBadges.nth(i)).toHaveText('Papel em segredo');
+    }
     await expectFixedBottomButton(page, 'open-debate-btn');
     await expect(page.getByTestId('narrator-caption')).toContainText('turnos secretos');
     await expect(page.getByTestId('narrator-caption')).not.toContainText('abrir os olhos');
@@ -434,5 +475,44 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await expect(feedback).toContainText(/bloqueada|IA Neural/i);
     await expect(page.getByTestId('fallback-to-piper-btn')).toBeVisible();
     expect(pageErrors).toEqual([]);
+  });
+
+  test('permite habilitar a opção para revelar o papel de quem morreu no amanhecer', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const failedResponses: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('response', (res) => {
+      if (res.status() >= 400 && res.url().startsWith('http://127.0.0.1')) {
+        failedResponses.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /Voz & Mesa/i }).click();
+    const toggle = page.getByTestId('toggle-reveal-dead-role');
+    await expect(toggle).not.toBeChecked();
+    await toggle.check();
+    await expect(toggle).toBeChecked();
+
+    await page.getByRole('button', { name: 'Só Texto' }).click();
+    await page.getByRole('button', { name: /Modo Moderador/i }).click();
+    await page.getByTestId('start-match-btn').click();
+    await page.getByRole('button', { name: 'Ir direto p/ Noite 1' }).click();
+    await page.getByTestId('begin-night-steps-btn').click();
+
+    await runModeratorNightUntilDawnWithKill(page);
+
+    await expect(page.getByRole('heading', { name: 'Amanhecer na Vila' })).toBeVisible();
+    await expect(page.getByTestId('dawn-reveal-rule-badge')).toContainText('será revelado');
+    const revealedBadges = page.locator('[data-testid^="dead-player-role-"]');
+    const badgeCount = await revealedBadges.count();
+    expect(badgeCount).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < badgeCount; i++) {
+      await expect(revealedBadges.nth(i)).not.toContainText('Papel em segredo');
+    }
+    expect(pageErrors).toEqual([]);
+    expect(failedResponses).toEqual([]);
   });
 });
