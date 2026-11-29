@@ -26,7 +26,8 @@ describe('Fluxo completo da interface mobile-first', () => {
       expect(summary.className).not.toContain('truncate');
     }
 
-    // Na aba Voz & Mesa, verifica opção oculta de votado, feedback ao testar em Só Texto e cabeçalho fixo do som ambiente
+    // Na aba Voz & Mesa, verifica opção oculta de votado, barra fixa inferior, feedback ao testar e cabeçalho fixo do som ambiente
+    expect(screen.getByTestId('bottom-action-bar')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Voz & Mesa/i }));
     expect(screen.getByTestId('toggle-reveal-voted-role')).not.toBeChecked();
     expect(screen.getByTestId('ambience-volume-value').className).toContain('tabular-nums');
@@ -39,6 +40,7 @@ describe('Fluxo completo da interface mobile-first', () => {
     await user.click(screen.getByTestId('start-match-btn'));
     expect(screen.queryByText(/Distribuição Secreta/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Noite 1 na Vila/i)).toBeInTheDocument();
+    expect(screen.getByTestId('bottom-action-bar')).toBeInTheDocument();
     await user.click(screen.getByTestId('begin-night-steps-btn'));
 
     // Percorre todos os 10 turnos em ordem: cada jogador vê a carta completa E age na mesma tela
@@ -47,6 +49,7 @@ describe('Fluxo completo da interface mobile-first', () => {
       guard++;
       await user.click(screen.getByTestId('unlock-pass-turn-btn'));
       expect(screen.getByTestId('first-night-role-card')).toBeInTheDocument();
+      expect(screen.getByTestId('bottom-action-bar')).toBeInTheDocument();
 
       const actionKind = screen.getByTestId('pass-turn-action-kind').getAttribute('data-action');
       if (
@@ -66,15 +69,18 @@ describe('Fluxo completo da interface mobile-first', () => {
     }
 
     expect(screen.getByText('Amanhecer na Vila')).toBeInTheDocument();
+    expect(screen.getByTestId('bottom-action-bar')).toBeInTheDocument();
     const dawnCaption = screen.getByTestId('narrator-caption');
     expect(dawnCaption.className).not.toContain('line-clamp-');
     expect(dawnCaption.className).not.toContain('truncate');
 
     await user.click(screen.getByTestId('open-debate-btn'));
+    expect(screen.getByTestId('bottom-action-bar')).toBeInTheDocument();
     const debateCaption = screen.getByTestId('narrator-caption');
     expect(debateCaption.className).not.toContain('line-clamp-');
     expect(debateCaption.className).not.toContain('truncate');
     await user.click(screen.getByTestId('go-to-vote-btn'));
+    expect(screen.getByTestId('bottom-action-bar')).toBeInTheDocument();
     expect(screen.getByTestId('vote-reveal-rule-badge')).toHaveTextContent(/permanece em segredo/i);
 
     const candidates = screen.getAllByTestId(/^vote-candidate-/);

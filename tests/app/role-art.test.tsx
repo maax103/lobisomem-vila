@@ -57,10 +57,10 @@ describe('Artes vetorizadas e animações exclusivas dos 18 personagens', () => 
     expect(screen.getByText('Vidente')).toBeInTheDocument();
 
     fireEvent.click(overlay);
-    expect(screen.getByTestId('role-spotlight-overlay')).toHaveAttribute(
-      'data-spotlight-phase',
-      'docking',
-    );
+    const dockingOverlay = screen.getByTestId('role-spotlight-overlay');
+    expect(dockingOverlay).toHaveAttribute('data-spotlight-phase', 'docking');
+    expect(dockingOverlay.style.position).toBe('absolute');
+    expect(screen.getByTestId('role-spotlight-art').className).toContain('role-art-settled');
 
     act(() => {
       vi.advanceTimersByTime(750);

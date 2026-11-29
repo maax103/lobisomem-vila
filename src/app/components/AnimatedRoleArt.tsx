@@ -15,10 +15,16 @@ interface AnimatedRoleArtProps {
 
 type SpotlightPhase = 'spotlight' | 'docking' | 'docked';
 
-interface DockTransform {
-  dx: number;
-  dy: number;
-  scale: number;
+interface DocumentDockGeometry {
+  docLeft: number;
+  docTop: number;
+  stageWidth: number;
+  stageHeight: number;
+  fromDx: number;
+  fromDy: number;
+  toScale: number;
+  animating: boolean;
+  docHeight: number;
 }
 
 const SPOTLIGHT_HOLD_MS = 1450;
@@ -304,7 +310,7 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
   const [replayKey, setReplayKey] = useState(0);
   const [phase, setPhase] = useState<SpotlightPhase>(() => (reducedMotion ? 'docked' : 'spotlight'));
   const [settledFromSpotlight, setSettledFromSpotlight] = useState(false);
-  const [dockTransform, setDockTransform] = useState<DockTransform | null>(null);
+  const [dockGeometry, setDockGeometry] = useState<DocumentDockGeometry | null>(null);
 
   const slotRef = useRef<HTMLButtonElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -321,23 +327,50 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
   };
 
   const startDocking = useCallback(() => {
-    setPhase((prev) => {
-      if (prev !== 'spotlight') return prev;
-      const slotRect = slotRef.current?.getBoundingClientRect();
-      const stageRect = stageRef.current?.getBoundingClientRect();
+    if (phase !== 'spotlight') return;
 
-      if (slotRect && stageRect && slotRect.width > 0 && stageRect.width > 0) {
-        setDockTransform({
-          dx: slotRect.left + slotRect.width / 2 - (stageRect.left + stageRect.width / 2),
-          dy: slotRect.top + slotRect.height / 2 - (stageRect.top + stageRect.height / 2),
-          scale: slotRect.width / stageRect.width,
-        });
-      } else {
-        setDockTransform({ dx: 0, dy: 0, scale: 0.5 });
-      }
-      return 'docking';
-    });
-  }, []);
+    const slotRect = slotRef.current?.getBoundingClientRect();
+    const stageRect = stageRef.current?.getBoundingClientRect();
+
+    if (slotRect && stageRect && slotRect.width > 0 && stageRect.width > 0) {
+      const scrollX = window.scrollX || document.documentElement.scrollLeft || 0;
+      const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      const slotCenterX = slotRect.left + scrollX + slotRect.width / 2;
+      const slotCenterY = slotRect.top + scrollY + slotRect.height / 2;
+      const stageCenterX = stageRect.left + scrollX + stageRect.width / 2;
+      const stageCenterY = stageRect.top + scrollY + stageRect.height / 2;
+      const docHeight = Math.max(
+        document.documentElement.scrollHeight,
+        document.body.scrollHeight,
+        window.innerHeight,
+      );
+
+      setDockGeometry({
+        docLeft: slotCenterX - stageRect.width / 2,
+        docTop: slotCenterY - stageRect.height / 2,
+        stageWidth: stageRect.width,
+        stageHeight: stageRect.height,
+        fromDx: stageCenterX - slotCenterX,
+        fromDy: stageCenterY - slotCenterY,
+        toScale: slotRect.width / stageRect.width,
+        animating: false,
+        docHeight,
+      });
+    } else {
+      setDockGeometry({
+        docLeft: 0,
+        docTop: 0,
+        stageWidth: 280,
+        stageHeight: 280,
+        fromDx: 0,
+        fromDy: 0,
+        toScale: 0.5,
+        animating: true,
+        docHeight: 800,
+      });
+    }
+    setPhase('docking');
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== 'spotlight') return;
@@ -346,12 +379,27 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
   }, [phase, replayKey, startDocking]);
 
   useEffect(() => {
+    if (phase !== 'docking' || !dockGeometry || dockGeometry.animating) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setDockGeometry((prev) => (prev ? { ...prev, animating: true } : prev));
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [phase, dockGeometry]);
+
+  useEffect(() => {
     if (phase !== 'docking') return;
     const dockTimer = window.setTimeout(() => {
       setPhase('docked');
       setSettledFromSpotlight(true);
-      setDockTransform(null);
-    }, DOCK_DURATION_MS);
+      setDockGeometry(null);
+    }, DOCK_DURATION_MS + 50);
     return () => window.clearTimeout(dockTimer);
   }, [phase]);
 
@@ -359,30 +407,43 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
     setReplayKey((k) => k + 1);
     if (!prefersReducedMotion()) {
       setSettledFromSpotlight(false);
-      setDockTransform(null);
+      setDockGeometry(null);
       setPhase('spotlight');
     }
   }
 
-  const stageDockRadius = dockTransform
-    ? `${Math.round(24 / Math.max(0.25, dockTransform.scale))}px`
-    : '36px';
-
-  const stageStyle: CSSProperties = {
+  const spotlightStageStyle: CSSProperties = {
     width: 'min(84vw, 50dvh, 340px)',
     height: 'min(84vw, 50dvh, 340px)',
     padding: '6.25%',
-    borderRadius: stageDockRadius,
+    borderRadius: '36px',
     border: '1px solid rgba(255, 255, 255, 0.1)',
-    backgroundColor: phase === 'docking' ? 'rgba(7, 11, 20, 0.85)' : 'rgba(7, 11, 20, 0.25)',
-    transform:
-      phase === 'docking' && dockTransform
-        ? `translate3d(${dockTransform.dx}px, ${dockTransform.dy}px, 0) scale(${dockTransform.scale})`
-        : 'translate3d(0px, 0px, 0) scale(1)',
-    transition:
-      'transform 680ms cubic-bezier(0.22, 1, 0.36, 1), background-color 520ms ease-out, border-color 520ms ease-out, border-radius 680ms cubic-bezier(0.22, 1, 0.36, 1)',
-    willChange: 'transform',
+    backgroundColor: 'rgba(7, 11, 20, 0.25)',
   };
+
+  const dockingArtStyle: CSSProperties | undefined = dockGeometry
+    ? {
+        position: 'absolute',
+        left: `${dockGeometry.docLeft}px`,
+        top: `${dockGeometry.docTop}px`,
+        width: `${dockGeometry.stageWidth}px`,
+        height: `${dockGeometry.stageHeight}px`,
+        padding: '6.25%',
+        border: '1px solid rgba(255, 255, 255, 0.1)',
+        borderRadius: dockGeometry.animating
+          ? `${Math.round(24 / Math.max(0.25, dockGeometry.toScale))}px`
+          : '36px',
+        backgroundColor: dockGeometry.animating ? 'rgba(7, 11, 20, 0.85)' : 'rgba(7, 11, 20, 0.25)',
+        transformOrigin: 'center center',
+        transform: dockGeometry.animating
+          ? `translate3d(0px, 0px, 0) scale(${dockGeometry.toScale})`
+          : `translate3d(${dockGeometry.fromDx}px, ${dockGeometry.fromDy}px, 0) scale(1)`,
+        transition: dockGeometry.animating
+          ? 'transform 680ms cubic-bezier(0.22, 1, 0.36, 1), background-color 520ms ease-out, border-radius 680ms cubic-bezier(0.22, 1, 0.36, 1)'
+          : 'none',
+        willChange: 'transform',
+      }
+    : undefined;
 
   return (
     <>
@@ -416,26 +477,18 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
       </button>
 
       {typeof document !== 'undefined' &&
-        phase !== 'docked' &&
+        phase === 'spotlight' &&
         createPortal(
           <div
             data-testid="role-spotlight-overlay"
-            data-spotlight-phase={phase}
+            data-spotlight-phase="spotlight"
             onClick={startDocking}
-            className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden px-6 ${
-              phase === 'spotlight' ? 'cursor-pointer touch-none' : 'pointer-events-none'
-            }`}
+            className="fixed inset-0 z-50 flex cursor-pointer touch-none flex-col items-center justify-center overflow-hidden px-6"
           >
             <div
               aria-hidden="true"
-              className={`absolute inset-0 backdrop-blur-md ${
-                phase === 'spotlight' ? 'role-spotlight-backdrop' : ''
-              }`}
-              style={{
-                backgroundColor: 'rgba(5, 8, 16, 0.94)',
-                opacity: phase === 'docking' ? 0 : 1,
-                transition: 'opacity 560ms cubic-bezier(0.4, 0, 0.2, 1)',
-              }}
+              className="role-spotlight-backdrop absolute inset-0 backdrop-blur-md"
+              style={{ backgroundColor: 'rgba(5, 8, 16, 0.94)' }}
             >
               <div className="absolute inset-0" style={fullscreenAuraStyle} />
             </div>
@@ -444,7 +497,7 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
               ref={stageRef}
               data-testid="role-spotlight-art"
               className="relative z-10 flex items-center justify-center shadow-2xl"
-              style={stageStyle}
+              style={spotlightStageStyle}
             >
               <div className="role-spotlight-stage relative flex h-full w-full items-center justify-center">
                 {renderRoleArtworkLayer({
@@ -458,16 +511,7 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
               </div>
             </div>
 
-            <div
-              className={`relative z-10 mt-6 text-center ${
-                phase === 'spotlight' ? 'role-spotlight-meta' : ''
-              }`}
-              style={{
-                opacity: phase === 'docking' ? 0 : 1,
-                transform: phase === 'docking' ? 'translateY(10px)' : 'translateY(0)',
-                transition: 'opacity 220ms ease-out, transform 220ms ease-out',
-              }}
-            >
+            <div className="role-spotlight-meta relative z-10 mt-6 text-center">
               <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300/90">
                 {FACTION_BADGE_LABEL[role.faction]}
               </p>
@@ -477,6 +521,57 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
               <p className="mt-2 text-xs text-slate-400">Toque para continuar</p>
             </div>
           </div>,
+          document.body,
+        )}
+
+      {typeof document !== 'undefined' &&
+        phase === 'docking' &&
+        dockGeometry &&
+        createPortal(
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-40 backdrop-blur-md"
+              style={{
+                backgroundColor: 'rgba(5, 8, 16, 0.94)',
+                opacity: dockGeometry.animating ? 0 : 1,
+                transition: 'opacity 560ms cubic-bezier(0.4, 0, 0.2, 1)',
+              }}
+            >
+              <div className="absolute inset-0" style={fullscreenAuraStyle} />
+            </div>
+
+            <div
+              data-testid="role-spotlight-overlay"
+              data-spotlight-phase="docking"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: `${dockGeometry.docHeight}px`,
+                zIndex: 50,
+                overflow: 'hidden',
+                pointerEvents: 'none',
+              }}
+            >
+              <div
+                ref={stageRef}
+                data-testid="role-spotlight-art"
+                className="role-art-settled flex items-center justify-center shadow-2xl"
+                style={dockingArtStyle}
+              >
+                {renderRoleArtworkLayer({
+                  roleId,
+                  art,
+                  accentColor: role.accentColor,
+                  auraStyle,
+                  replayKey,
+                  withVectorTestId: false,
+                })}
+              </div>
+            </div>
+          </>,
           document.body,
         )}
     </>

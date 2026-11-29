@@ -4,6 +4,7 @@ import type { GameState } from '../../domain/api';
 import { getAlivePlayers } from '../../domain/impl/engine';
 import { getRoleDefinition } from '../../domain/impl/roles';
 import type { NarrationPlaybackState } from '../../narration/api';
+import { BottomActionBar } from './BottomActionBar';
 import { NarratorBar } from './NarratorBar';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
@@ -45,7 +46,7 @@ function HunterRevengeView({
   const hunter = state.players.find((p) => p.id === hunterId);
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-28">
       <NarratorBar
         narration={narration}
         onRepeat={onRepeatNarration}
@@ -87,15 +88,17 @@ function HunterRevengeView({
         </div>
       </div>
 
-      <button
-        type="button"
-        disabled={!hunterTargetId}
-        onClick={() => hunterTargetId && onSubmitHunterShot(hunterTargetId)}
-        data-testid="confirm-hunter-shot-btn"
-        className="w-full min-h-14 rounded-2xl bg-rose-500 px-4 text-sm font-extrabold text-white disabled:opacity-40"
-      >
-        Disparar Último Tiro
-      </button>
+      <BottomActionBar>
+        <button
+          type="button"
+          disabled={!hunterTargetId}
+          onClick={() => hunterTargetId && onSubmitHunterShot(hunterTargetId)}
+          data-testid="confirm-hunter-shot-btn"
+          className="w-full min-h-14 rounded-2xl bg-rose-500 px-4 text-sm font-extrabold text-white disabled:opacity-40"
+        >
+          Disparar Último Tiro
+        </button>
+      </BottomActionBar>
     </div>
   );
 }
@@ -143,7 +146,7 @@ function DayDebateView({
   }, [timerRunning, onDebateThirtySecondsLeft]);
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-28">
       <div className="space-y-3">
         <NarratorBar
           narration={narration}
@@ -245,15 +248,17 @@ function DayDebateView({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onStartVoting}
-        data-testid="go-to-vote-btn"
-        className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
-      >
-        <Vote className="h-5 w-5" />
-        Encerrar Debate e Votar
-      </button>
+      <BottomActionBar>
+        <button
+          type="button"
+          onClick={onStartVoting}
+          data-testid="go-to-vote-btn"
+          className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
+        >
+          <Vote className="h-5 w-5" />
+          Encerrar Debate e Votar
+        </button>
+      </BottomActionBar>
     </div>
   );
 }
@@ -301,7 +306,7 @@ function DayVoteView({
   const effectiveTarget = voteMode === 'direct' ? selectedVoteTarget : ballotTally.leaderId;
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-40">
       <div className="space-y-3">
         <NarratorBar
           narration={narration}
@@ -350,7 +355,7 @@ function DayVoteView({
         </div>
       </div>
 
-      <div className="flex-1 space-y-2.5 overflow-y-auto">
+      <div className="flex-1 space-y-2.5">
         {voteMode === 'direct' ? (
           <div className="grid grid-cols-2 gap-2.5">
             {alivePlayers.map((p) => {
@@ -427,27 +432,29 @@ function DayVoteView({
         )}
       </div>
 
-      <div className="space-y-2.5 pt-1">
-        <button
-          type="button"
-          disabled={!effectiveTarget || (voteMode === 'ballot' && ballotTally.tied)}
-          onClick={() => effectiveTarget && onSubmitVote(effectiveTarget)}
-          data-testid="confirm-vote-eliminate-btn"
-          className="flex w-full min-h-13 items-center justify-center gap-2 rounded-2xl bg-rose-500 px-4 text-sm font-extrabold text-white disabled:opacity-40"
-        >
-          <Skull className="h-4 w-4" />
-          Eliminar Selecionado
-        </button>
+      <BottomActionBar>
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={!effectiveTarget || (voteMode === 'ballot' && ballotTally.tied)}
+            onClick={() => effectiveTarget && onSubmitVote(effectiveTarget)}
+            data-testid="confirm-vote-eliminate-btn"
+            className="flex w-full min-h-13 items-center justify-center gap-2 rounded-2xl bg-rose-500 px-4 text-sm font-extrabold text-white disabled:opacity-40"
+          >
+            <Skull className="h-4 w-4" />
+            Eliminar Selecionado
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onSubmitVote(null)}
-          data-testid="skip-vote-btn"
-          className="w-full min-h-11 rounded-2xl border border-slate-700 bg-[#111726] px-4 text-xs font-bold text-slate-300 hover:border-slate-500"
-        >
-          Pular Votação (ninguém eliminado)
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => onSubmitVote(null)}
+            data-testid="skip-vote-btn"
+            className="w-full min-h-11 rounded-2xl border border-slate-700 bg-[#111726] px-4 text-xs font-bold text-slate-300 hover:border-slate-500"
+          >
+            Pular Votação (ninguém eliminado)
+          </button>
+        </div>
+      </BottomActionBar>
     </div>
   );
 }
@@ -506,7 +513,7 @@ export function DawnAndDayScreen(props: DawnAndDayScreenProps) {
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 px-4 pt-4 pb-28">
       <NarratorBar
         narration={narration}
         onRepeat={onRepeatNarration}
@@ -574,14 +581,16 @@ export function DawnAndDayScreen(props: DawnAndDayScreenProps) {
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onStartDebate}
-        data-testid="open-debate-btn"
-        className="w-full min-h-14 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
-      >
-        Abrir Debate na Roda
-      </button>
+      <BottomActionBar>
+        <button
+          type="button"
+          onClick={onStartDebate}
+          data-testid="open-debate-btn"
+          className="w-full min-h-14 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
+        >
+          Abrir Debate na Roda
+        </button>
+      </BottomActionBar>
     </div>
   );
 }

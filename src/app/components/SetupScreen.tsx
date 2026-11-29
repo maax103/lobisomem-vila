@@ -1030,7 +1030,10 @@ export function SetupScreen(props: SetupScreenProps) {
       </main>
 
       {/* Rodapé fixo para iniciar partida */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#080B13]/95 px-4 py-3.5 backdrop-blur pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+      <footer
+        data-testid="bottom-action-bar"
+        className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-[#080B13]/95 px-4 py-3.5 backdrop-blur pb-[max(0.875rem,env(safe-area-inset-bottom))]"
+      >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold text-white truncate tabular-nums">

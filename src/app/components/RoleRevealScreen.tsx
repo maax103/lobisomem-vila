@@ -3,6 +3,7 @@ import { Eye, EyeOff, Hand, ShieldAlert, Users } from 'lucide-react';
 import type { GameState } from '../../domain/api';
 import { getRoleDefinition } from '../../domain/impl/roles';
 import { AnimatedRoleArt } from './AnimatedRoleArt';
+import { BottomActionBar } from './BottomActionBar';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
 interface RoleRevealScreenProps {
@@ -39,7 +40,7 @@ export function RoleRevealScreen({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between gap-5 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-dvh flex-col justify-between gap-5 px-4 pt-5 pb-28">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
@@ -179,16 +180,18 @@ export function RoleRevealScreen({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={handleNext}
-        data-testid="confirm-reveal-next-btn"
-        className="w-full min-h-14 rounded-2xl border border-slate-700 bg-[#111726] px-5 py-3.5 text-sm font-bold leading-snug text-white hover:border-amber-400"
-      >
-        {state.revealIndex + 1 >= state.players.length
-          ? 'Todos viram! Começar Noite 1'
-          : 'Já memorizei • Passar para o próximo'}
-      </button>
+      <BottomActionBar>
+        <button
+          type="button"
+          onClick={handleNext}
+          data-testid="confirm-reveal-next-btn"
+          className="w-full min-h-14 rounded-2xl border border-slate-700 bg-[#111726] px-5 py-3.5 text-sm font-bold leading-snug text-white hover:border-amber-400"
+        >
+          {state.revealIndex + 1 >= state.players.length
+            ? 'Todos viram! Começar Noite 1'
+            : 'Já memorizei • Passar para o próximo'}
+        </button>
+      </BottomActionBar>
     </div>
   );
 }

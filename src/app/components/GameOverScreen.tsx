@@ -2,6 +2,7 @@ import { RotateCcw, Settings2, Trophy } from 'lucide-react';
 import type { GameState } from '../../domain/api';
 import { getRoleDefinition } from '../../domain/impl/roles';
 import type { NarrationPlaybackState } from '../../narration/api';
+import { BottomActionBar } from './BottomActionBar';
 import { NarratorBar } from './NarratorBar';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
@@ -28,7 +29,7 @@ export function GameOverScreen({
   const winnerSet = new Set(winner?.winnerPlayerIds ?? []);
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between gap-5 px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-dvh flex-col justify-between gap-5 px-4 pt-4 pb-40">
       <NarratorBar
         narration={narration}
         onRepeat={onRepeatNarration}
@@ -118,25 +119,27 @@ export function GameOverScreen({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 pb-2">
-        <button
-          type="button"
-          onClick={onPlayAgainSameRoster}
-          data-testid="play-again-btn"
-          className="flex w-full min-h-13 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-extrabold text-slate-950"
-        >
-          <RotateCcw className="h-4 w-4" />
-          Jogar de Novo com Esta Turma
-        </button>
-        <button
-          type="button"
-          onClick={onBackToSetup}
-          className="flex w-full min-h-11 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-[#111726] px-4 text-xs font-bold text-slate-200"
-        >
-          <Settings2 className="h-4 w-4" />
-          Alterar Jogadores / Set de Papéis
-        </button>
-      </div>
+      <BottomActionBar>
+        <div className="grid grid-cols-1 gap-2">
+          <button
+            type="button"
+            onClick={onPlayAgainSameRoster}
+            data-testid="play-again-btn"
+            className="flex w-full min-h-13 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-extrabold text-slate-950"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Jogar de Novo com Esta Turma
+          </button>
+          <button
+            type="button"
+            onClick={onBackToSetup}
+            className="flex w-full min-h-11 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-[#111726] px-4 text-xs font-bold text-slate-200"
+          >
+            <Settings2 className="h-4 w-4" />
+            Alterar Jogadores / Set de Papéis
+          </button>
+        </div>
+      </BottomActionBar>
     </div>
   );
 }

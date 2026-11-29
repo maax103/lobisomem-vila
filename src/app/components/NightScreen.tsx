@@ -12,6 +12,7 @@ import { getAlivePlayers, rollGirlSpyClue } from '../../domain/impl/engine';
 import { getRoleDefinition, isPackWolfRole } from '../../domain/impl/roles';
 import type { NarrationPlaybackState } from '../../narration/api';
 import { AnimatedRoleArt } from './AnimatedRoleArt';
+import { BottomActionBar } from './BottomActionBar';
 import { NarratorBar } from './NarratorBar';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
@@ -356,7 +357,7 @@ function NightStepContent({
       </div>
 
       {currentStep.step !== 'lobisomem_alfa' && (
-        <div className="pt-2">
+        <BottomActionBar>
           {currentStep.step === 'vidente' && !seerCheckedId ? (
             <button
               type="button"
@@ -395,7 +396,7 @@ function NightStepContent({
               Confirmar e fechar os olhos
             </button>
           )}
-        </div>
+        </BottomActionBar>
       )}
     </>
   );
@@ -916,7 +917,7 @@ function PassNightTurnContent({
         )}
       </div>
 
-      <div className="pt-2">
+      <BottomActionBar>
         {turn.actionKind === 'vidente' && !seerCheckedId ? (
           <button
             type="button"
@@ -940,7 +941,7 @@ function PassNightTurnContent({
             {isLastTurn ? 'Confirmar e revelar o amanhecer' : 'Confirmar e passar o celular'}
           </button>
         )}
-      </div>
+      </BottomActionBar>
     </>
   );
 }
@@ -966,7 +967,7 @@ export function NightScreen({
 
   if (state.phase === 'night_intro') {
     return (
-      <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-28">
         <div className="space-y-3">
           <NarratorBar
             narration={narration}
@@ -1053,18 +1054,20 @@ export function NightScreen({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onStartNight}
-          data-testid="begin-night-steps-btn"
-          className="w-full min-h-14 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
-        >
-          {isPassPhoneMode
-            ? state.round === 1
-              ? 'Iniciar Revelação e Noite 1'
-              : `Iniciar Turnos da Noite ${state.round}`
-            : `Iniciar Noite ${state.round}`}
-        </button>
+        <BottomActionBar>
+          <button
+            type="button"
+            onClick={onStartNight}
+            data-testid="begin-night-steps-btn"
+            className="w-full min-h-14 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
+          >
+            {isPassPhoneMode
+              ? state.round === 1
+                ? 'Iniciar Revelação e Noite 1'
+                : `Iniciar Turnos da Noite ${state.round}`
+              : `Iniciar Noite ${state.round}`}
+          </button>
+        </BottomActionBar>
       </div>
     );
   }
@@ -1074,7 +1077,7 @@ export function NightScreen({
     if (!currentTurn) return null;
 
     return (
-      <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-28">
         <div className="space-y-3">
           <NarratorBar
             narration={narration}
@@ -1106,7 +1109,7 @@ export function NightScreen({
   if (!currentStep) return null;
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-28">
       <div className="space-y-3">
         <NarratorBar
           narration={narration}

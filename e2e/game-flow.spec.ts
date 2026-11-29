@@ -1,4 +1,19 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function expectFixedBottomButton(page: Page, btnTestId: string) {
+  const bar = page.getByTestId('bottom-action-bar');
+  await expect(bar).toBeVisible();
+  const barPosition = await bar.evaluate((el) => window.getComputedStyle(el).position);
+  expect(barPosition).toBe('fixed');
+
+  const btnBox = await page.getByTestId(btnTestId).boundingBox();
+  const vp = page.viewportSize();
+  expect(btnBox).not.toBeNull();
+  if (btnBox && vp) {
+    expect(btnBox.y).toBeGreaterThanOrEqual(0);
+    expect(btnBox.y + btnBox.height).toBeLessThanOrEqual(vp.height + 1);
+  }
+}
 
 // PNG 1x1 válido em base64 para simular envio de foto da câmera/galeria
 const TINY_PNG_BUFFER = Buffer.from(
@@ -231,6 +246,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await expect(page.getByTestId('reorder-modal-row-0')).toContainText('Ana');
     await page.getByTestId('close-reorder-modal-btn').click();
     await expect(page.getByTestId('night-order-preview')).toContainText('1. Ana');
+    await expectFixedBottomButton(page, 'begin-night-steps-btn');
 
     await page.getByTestId('begin-night-steps-btn').click();
 
@@ -269,6 +285,13 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
         await expect(spotlightOverlay).toBeHidden({ timeout: 5000 });
       } else if (await spotlightOverlay.isVisible()) {
         await spotlightOverlay.click();
+        if (idx === 1) {
+          await expect(spotlightOverlay).toHaveAttribute('data-spotlight-phase', 'docking');
+          const dockingPosition = await spotlightOverlay.evaluate(
+            (el) => window.getComputedStyle(el).position,
+          );
+          expect(dockingPosition).toBe('absolute');
+        }
         await expect(spotlightOverlay).toBeHidden({ timeout: 3000 });
       }
 
@@ -283,6 +306,13 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
       const actionKind = await page
         .getByTestId('pass-turn-action-kind')
         .getAttribute('data-action');
+
+      if (idx === 0) {
+        await expectFixedBottomButton(
+          page,
+          actionKind === 'vidente' ? 'seer-reveal-btn' : 'confirm-pass-turn-btn',
+        );
+      }
 
       if (
         actionKind === 'lobisomem' ||
@@ -299,6 +329,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     }
 
     await expect(page.getByRole('heading', { name: 'Amanhecer na Vila' })).toBeVisible();
+    await expectFixedBottomButton(page, 'open-debate-btn');
     await expect(page.getByTestId('narrator-caption')).toContainText('turnos secretos');
     await expect(page.getByTestId('narrator-caption')).not.toContainText('abrir os olhos');
 
@@ -315,6 +346,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     expect(dawnCaptionAudit.clipped).toBe(false);
 
     await page.getByTestId('open-debate-btn').click();
+    await expectFixedBottomButton(page, 'go-to-vote-btn');
     const debateCaptionAudit = await page.getByTestId('narrator-caption').evaluate((el) => {
       const style = window.getComputedStyle(el);
       return {
@@ -328,6 +360,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     expect(debateCaptionAudit.clipped).toBe(false);
 
     await page.getByTestId('go-to-vote-btn').click();
+    await expectFixedBottomButton(page, 'confirm-vote-eliminate-btn');
     await expect(page.getByTestId('vote-reveal-rule-badge')).toContainText('permanece em segredo');
 
     await page.locator('[data-testid^="vote-candidate-"]').first().click();
