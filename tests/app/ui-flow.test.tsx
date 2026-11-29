@@ -203,4 +203,35 @@ describe('Fluxo completo da interface mobile-first', () => {
     await user.click(screen.getByTestId('skip-vote-btn'));
     expect(screen.getByText('A Vila Dorme')).toBeInTheDocument();
   });
+
+  it('permite reordenar jogadores por teclado/alça na tela inicial e entre rodadas', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Na tela inicial, move Ana (1ª) uma posição para baixo (Bruno vira 1º)
+    const anaHandle = screen.getByTestId('setup-drag-handle-player-default-1');
+    anaHandle.focus();
+    await user.keyboard('{ArrowDown}');
+
+    expect(within(screen.getByTestId('player-row-0')).getByDisplayValue('Bruno')).toBeInTheDocument();
+    expect(within(screen.getByTestId('player-row-1')).getByDisplayValue('Ana')).toBeInTheDocument();
+
+    // Inicia partida no modo padrão Passar o Celular: preview da Noite 1 começa por Bruno
+    await user.click(screen.getByTestId('start-match-btn'));
+    expect(screen.getByTestId('night-order-preview')).toHaveTextContent(/1\. Bruno.*2\. Ana/);
+
+    // Abre modal de reordenação antes da Noite 1 e move Carla (3ª) para 1ª posição
+    await user.click(screen.getByTestId('open-reorder-players-btn'));
+    expect(screen.getByTestId('reorder-players-modal')).toBeInTheDocument();
+    const carlaModalHandle = screen.getByTestId('modal-drag-handle-player-default-3');
+    carlaModalHandle.focus();
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    await user.click(screen.getByTestId('close-reorder-modal-btn'));
+
+    expect(screen.getByTestId('night-order-preview')).toHaveTextContent(/1\. Carla/);
+
+    // Ao iniciar a Noite 1, o 1º turno chama exatamente Carla
+    await user.click(screen.getByTestId('begin-night-steps-btn'));
+    expect(screen.getByTestId('pass-turn-player-name')).toHaveTextContent('Carla');
+  });
 });

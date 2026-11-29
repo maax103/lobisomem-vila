@@ -4,6 +4,7 @@ import {
   createMatch,
   getAlivePlayers,
   markRoleRevealed,
+  reorderMatchPlayers,
   revealAllRolesForModerator,
   rollGirlSpyClue,
   startDebate,
@@ -357,5 +358,37 @@ describe('Motor de regras do Lobisomem (18 papéis)', () => {
     expect(stateAfter.phase).toBe('dawn_report');
     expect(stateAfter.dawnReport?.spyCaught).toBe(true);
     expect(stateAfter.dawnReport?.deadPlayerIds).toEqual(['p2']);
+  });
+
+  it('reordena jogadores entre rodadas com reorderMatchPlayers e ignora durante turnos ativos', () => {
+    let state = createDeterministicState(
+      ['lobisomem', 'vidente', 'guardiao', 'aldeao'],
+      'passar_celular',
+    );
+    expect(state.phase).toBe('night_intro');
+    expect(state.players.map((p) => p.id)).toEqual(['p1', 'p2', 'p3', 'p4']);
+
+    // Reordena em night_intro antes de iniciar a noite
+    state = reorderMatchPlayers(state, ['p3', 'p1', 'p4', 'p2']);
+    expect(state.players.map((p) => p.id)).toEqual(['p3', 'p1', 'p4', 'p2']);
+
+    // startNight segue a nova ordem exata na fila de turnos
+    const activeNight = startNight(state);
+    expect(activeNight.phase).toBe('night_step');
+    expect(activeNight.passTurnQueue).toEqual(['p3', 'p1', 'p4', 'p2']);
+    expect(activeNight.currentPassTurn?.playerId).toBe('p3');
+
+    // Durante night_step em andamento não deve alterar a fila/ordem
+    const ignoredDuringStep = reorderMatchPlayers(activeNight, ['p1', 'p2', 'p3', 'p4']);
+    expect(ignoredDuringStep.players.map((p) => p.id)).toEqual(['p3', 'p1', 'p4', 'p2']);
+
+    // Entre rodadas com jogador eliminado: preserva os ausentes do payload no final
+    const withDead = {
+      ...state,
+      phase: 'dawn_report' as const,
+      players: state.players.map((p) => (p.id === 'p4' ? { ...p, alive: false } : p)),
+    };
+    const reorderedAlive = reorderMatchPlayers(withDead, ['p2', 'p3', 'p1']);
+    expect(reorderedAlive.players.map((p) => p.id)).toEqual(['p2', 'p3', 'p1', 'p4']);
   });
 });

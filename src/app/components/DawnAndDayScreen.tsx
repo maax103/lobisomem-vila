@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Crosshair, Pause, Play, Plus, Skull, Sun, Vote } from 'lucide-react';
+import { ArrowUpDown, BookOpen, Crosshair, Pause, Play, Plus, Skull, Sun, Vote } from 'lucide-react';
 import type { GameState } from '../../domain/api';
 import { getAlivePlayers } from '../../domain/impl/engine';
 import { getRoleDefinition } from '../../domain/impl/roles';
@@ -16,6 +16,7 @@ interface DawnAndDayScreenProps {
   onSubmitHunterShot: (targetPlayerId: string) => void;
   onDebateThirtySecondsLeft: () => void;
   onOpenEncyclopedia: () => void;
+  onOpenReorderPlayers?: () => void;
   onRepeatNarration: () => void;
   onToggleMute: () => void;
   onCycleRate: () => void;
@@ -105,6 +106,7 @@ function DayDebateView({
   onStartVoting,
   onDebateThirtySecondsLeft,
   onOpenEncyclopedia,
+  onOpenReorderPlayers,
   onRepeatNarration,
   onToggleMute,
   onCycleRate,
@@ -115,6 +117,7 @@ function DayDebateView({
   | 'onStartVoting'
   | 'onDebateThirtySecondsLeft'
   | 'onOpenEncyclopedia'
+  | 'onOpenReorderPlayers'
   | 'onRepeatNarration'
   | 'onToggleMute'
   | 'onCycleRate'
@@ -203,9 +206,22 @@ function DayDebateView({
         </div>
 
         <div className="space-y-2.5">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 px-0.5 tabular-nums">
-            Sobreviventes ({alivePlayers.length}/{state.players.length})
-          </p>
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 tabular-nums">
+              Sobreviventes ({alivePlayers.length}/{state.players.length})
+            </p>
+            {onOpenReorderPlayers && alivePlayers.length >= 2 && (
+              <button
+                type="button"
+                onClick={onOpenReorderPlayers}
+                data-testid="debate-reorder-players-btn"
+                className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-[#111726] px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:border-amber-400/60"
+              >
+                <ArrowUpDown className="h-3 w-3 shrink-0" />
+                Ordenar roda
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-2.5">
             {state.players.map((p) => (
               <div
@@ -462,6 +478,7 @@ export function DawnAndDayScreen(props: DawnAndDayScreenProps) {
         onStartVoting={props.onStartVoting}
         onDebateThirtySecondsLeft={props.onDebateThirtySecondsLeft}
         onOpenEncyclopedia={props.onOpenEncyclopedia}
+        onOpenReorderPlayers={props.onOpenReorderPlayers}
         onRepeatNarration={onRepeatNarration}
         onToggleMute={onToggleMute}
         onCycleRate={onCycleRate}

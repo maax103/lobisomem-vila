@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Eye, Heart, Moon, Shield, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowUpDown, Check, Eye, Heart, Moon, Shield, Smartphone, Sparkles } from 'lucide-react';
 import type {
   GameState,
   NightStepState,
@@ -22,6 +22,7 @@ interface NightScreenProps {
   onSubmitNightStep: (submission: NightStepSubmission) => void;
   onSubmitPassNightTurn: (submission: PassNightTurnSubmission) => void;
   onCancelMatch?: () => void;
+  onOpenReorderPlayers?: () => void;
   onRepeatNarration: () => void;
   onToggleMute: () => void;
   onCycleRate: () => void;
@@ -951,6 +952,7 @@ export function NightScreen({
   onSubmitNightStep,
   onSubmitPassNightTurn,
   onCancelMatch,
+  onOpenReorderPlayers,
   onRepeatNarration,
   onToggleMute,
   onCycleRate,
@@ -1020,16 +1022,33 @@ export function NightScreen({
             </div>
           )}
 
-          {isPassPhoneMode && (
-            <div className="mt-5 flex max-w-sm flex-wrap justify-center gap-1.5">
-              {alivePlayers.map((p, idx) => (
-                <span
-                  key={p.id}
-                  className="rounded-full border border-slate-700 bg-[#0D121F] px-2.5 py-1 text-[11px] font-semibold text-slate-200 tabular-nums"
+          {alivePlayers.length > 0 && (
+            <div className="mt-5 flex max-w-sm flex-col items-center gap-3">
+              <div
+                data-testid="night-order-preview"
+                className="flex flex-wrap justify-center gap-1.5"
+              >
+                {alivePlayers.map((p, idx) => (
+                  <span
+                    key={p.id}
+                    className="rounded-full border border-slate-700 bg-[#0D121F] px-2.5 py-1 text-[11px] font-semibold text-slate-200 tabular-nums"
+                  >
+                    {idx + 1}. {p.name}
+                  </span>
+                ))}
+              </div>
+
+              {onOpenReorderPlayers && alivePlayers.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={onOpenReorderPlayers}
+                  data-testid="open-reorder-players-btn"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/20"
                 >
-                  {idx + 1}. {p.name}
-                </span>
-              ))}
+                  <ArrowUpDown className="h-3.5 w-3.5 shrink-0" />
+                  Mudar ordem da roda
+                </button>
+              )}
             </div>
           )}
         </div>

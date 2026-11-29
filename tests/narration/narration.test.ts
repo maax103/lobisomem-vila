@@ -9,7 +9,12 @@ import {
   buildVoteEliminationSpeech,
 } from '../../src/narration/impl/scriptBuilder';
 import { AmbienceEngine } from '../../src/narration/impl/ambienceEngine';
-import { PiperTtsAdapter } from '../../src/narration/impl/piperAdapter';
+import {
+  PIPER_VOICE_MAX_SYMBOL_ID,
+  PiperTtsAdapter,
+  sanitizePiperPhonemeIds,
+  wrapOrtSessionForPiper,
+} from '../../src/narration/impl/piperAdapter';
 import { WebSpeechAdapter } from '../../src/narration/impl/webSpeechAdapter';
 
 describe('Roteiros PT-BR e controlador do Narrador', () => {
@@ -269,5 +274,55 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
         value: origSynth,
       });
     }
+  });
+
+  it('filtra fonemas fora do limite no modelo edresson-low e intercepta tensor antes de session.run', async () => {
+    const edressonMax = PIPER_VOICE_MAX_SYMBOL_ID['pt_BR-edresson-low'];
+    expect(edressonMax).toBe(129);
+    expect(PIPER_VOICE_MAX_SYMBOL_ID['pt_BR-faber-medium']).toBe(255);
+
+    // Til nasal 141 + padding zero adjacente nao podem gerar [0, 0] duplo
+    expect(sanitizePiperPhonemeIds([1, 0, 50, 0, 141, 0, 22, 0, 2], edressonMax)).toEqual([
+      1, 0, 50, 0, 22, 0, 2,
+    ]);
+    // Multiplos simbolos acima de 129 ou negativos são descartados; vetor vazio volta para [1, 0, 2]
+    expect(sanitizePiperPhonemeIds([141, 0, 142, 0, -5, 0], edressonMax)).toEqual([1, 0, 2]);
+    // Faber aceita todos os simbolos até 151 normalmente
+    expect(sanitizePiperPhonemeIds([1, 0, 141, 0, 151, 0, 2], 255)).toEqual([
+      1, 0, 141, 0, 151, 0, 2,
+    ]);
+
+    class FakeTensor {
+      type: string;
+      data: number[];
+      dims?: readonly number[];
+      constructor(type: string, data: readonly number[], dims?: readonly number[]) {
+        this.type = type;
+        this.data = [...data];
+        this.dims = dims;
+      }
+    }
+
+    let capturedInput: number[] = [];
+    let capturedLen: number[] = [];
+    const fakeSession = {
+      run: vi.fn(async (feeds: Record<string, unknown>) => {
+        const input = feeds.input as { data?: Iterable<number | bigint> } | undefined;
+        const lengths = feeds.input_lengths as { data?: Iterable<number | bigint> } | undefined;
+        capturedInput = Array.from(input?.data ?? [], Number);
+        capturedLen = Array.from(lengths?.data ?? [], Number);
+        return { output: { data: new Float32Array(10) } };
+      }),
+    };
+
+    wrapOrtSessionForPiper(fakeSession, FakeTensor, () => edressonMax);
+    await fakeSession.run({
+      input: new FakeTensor('int64', [1, 0, 38, 0, 141, 0, 14, 0, 2], [1, 9]),
+      input_lengths: new FakeTensor('int64', [9]),
+    });
+
+    expect(capturedInput.every((id) => id >= 0 && id <= 129)).toBe(true);
+    expect(capturedInput).toEqual([1, 0, 38, 0, 14, 0, 2]);
+    expect(capturedLen).toEqual([7]);
   });
 });

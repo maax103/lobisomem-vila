@@ -12,7 +12,9 @@ import type {
 } from '../domain/api';
 import {
   createMatch,
+  getAlivePlayers,
   markRoleRevealed,
+  reorderMatchPlayers,
   revealAllRolesForModerator,
   startDebate,
   startNight,
@@ -64,6 +66,7 @@ import { AvatarPickerModal } from './components/AvatarPickerModal';
 import { DawnAndDayScreen } from './components/DawnAndDayScreen';
 import { GameOverScreen } from './components/GameOverScreen';
 import { NightScreen } from './components/NightScreen';
+import { ReorderPlayersModal } from './components/ReorderPlayersModal';
 import { RoleEncyclopediaModal } from './components/RoleEncyclopediaModal';
 import { RoleRevealScreen } from './components/RoleRevealScreen';
 import { SetupScreen } from './components/SetupScreen';
@@ -150,6 +153,7 @@ export function App() {
 
   const [avatarPickerPlayerId, setAvatarPickerPlayerId] = useState<string | null>(null);
   const [encyclopediaOpen, setEncyclopediaOpen] = useState(false);
+  const [reorderModalOpen, setReorderModalOpen] = useState(false);
 
   const recordedVictoryMatchIdRef = useRef<string | null>(null);
 
@@ -236,8 +240,34 @@ export function App() {
     setPlayers((prev) => prev.map((p) => (p.id === playerId ? { ...p, name } : p)));
   }
 
+  function reorderItemsByIds<T extends { id: string }>(items: T[], orderedIds: string[]): T[] {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const seen = new Set<string>();
+    const next: T[] = [];
+    for (const id of orderedIds) {
+      if (seen.has(id)) continue;
+      const item = byId.get(id);
+      if (!item) continue;
+      seen.add(id);
+      next.push(item);
+    }
+    for (const item of items) {
+      if (!seen.has(item.id)) next.push(item);
+    }
+    return next;
+  }
+
   function handleRemovePlayer(playerId: string) {
     setPlayers((prev) => prev.filter((p) => p.id !== playerId));
+  }
+
+  function handleReorderSetupPlayers(orderedIds: string[]) {
+    setPlayers((prev) => reorderItemsByIds(prev, orderedIds));
+  }
+
+  function handleReorderMatchPlayers(orderedIds: string[]) {
+    setMatchState((prev) => (prev ? reorderMatchPlayers(prev, orderedIds) : prev));
+    setPlayers((prev) => reorderItemsByIds(prev, orderedIds));
   }
 
   function handleFillToTen() {
@@ -364,6 +394,7 @@ export function App() {
   }, [narrator]);
 
   function startMatchNow(roster: PlayerInput[]) {
+    setReorderModalOpen(false);
     narrator.stopAmbiencePreview();
     void narrator.unlockAudio();
     const updatedSaved = upsertSavedPlayers(roster, true);
@@ -460,6 +491,7 @@ export function App() {
 
   function handleStartNightSteps() {
     if (!matchState) return;
+    setReorderModalOpen(false);
     const nextState = startNight(matchState);
     setMatchState(nextState);
     if (nextState.config.mode === 'passar_celular') {
@@ -592,6 +624,7 @@ export function App() {
             onAddPlayer={handleAddPlayer}
             onUpdatePlayerName={handleUpdatePlayerName}
             onRemovePlayer={handleRemovePlayer}
+            onReorderPlayers={handleReorderSetupPlayers}
             onFillToTen={handleFillToTen}
             onLoadLastRoster={handleLoadLastRoster}
             onAddSavedPlayer={handleAddSavedPlayer}
@@ -652,9 +685,11 @@ export function App() {
             onSubmitNightStep={handleSubmitNightStep}
             onSubmitPassNightTurn={handleSubmitPassNightTurn}
             onCancelMatch={() => {
+              setReorderModalOpen(false);
               narrator.stopSpeech();
               setMatchState(null);
             }}
+            onOpenReorderPlayers={() => setReorderModalOpen(true)}
             onRepeatNarration={() => void narrator.repeatLast()}
             onToggleMute={() => narrator.setMuted(!narrationState.muted)}
             onCycleRate={handleCycleRate}
@@ -674,6 +709,7 @@ export function App() {
             onSubmitHunterShot={handleSubmitHunterShot}
             onDebateThirtySecondsLeft={() => void narrator.speak(buildDebateWarningSpeech())}
             onOpenEncyclopedia={() => setEncyclopediaOpen(true)}
+            onOpenReorderPlayers={() => setReorderModalOpen(true)}
             onRepeatNarration={() => void narrator.repeatLast()}
             onToggleMute={() => narrator.setMuted(!narrationState.muted)}
             onCycleRate={handleCycleRate}
@@ -686,6 +722,7 @@ export function App() {
             narration={narrationState}
             onPlayAgainSameRoster={() => startMatchNow(players)}
             onBackToSetup={() => {
+              setReorderModalOpen(false);
               narrator.stopSpeech();
               setMatchState(null);
             }}
@@ -695,6 +732,13 @@ export function App() {
           />
         )}
       </div>
+
+      <ReorderPlayersModal
+        isOpen={reorderModalOpen && Boolean(matchState)}
+        players={matchState ? getAlivePlayers(matchState) : []}
+        onReorder={handleReorderMatchPlayers}
+        onClose={() => setReorderModalOpen(false)}
+      />
 
       {avatarEditingPlayer && (
         <AvatarPickerModal

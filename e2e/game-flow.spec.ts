@@ -173,6 +173,31 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
       'Passar o Celular (Olhos Abertos)',
     );
 
+    // Reordena Ana para baixo de Bruno arrastando a alça na tela inicial
+    const anaHandle = page.getByTestId('setup-drag-handle-player-default-1');
+    const brunoRow = page.getByTestId('player-row-1');
+    await anaHandle.scrollIntoViewIfNeeded();
+    const anaHandleBox = await anaHandle.boundingBox();
+    const brunoRowBox = await brunoRow.boundingBox();
+    expect(anaHandleBox).not.toBeNull();
+    expect(brunoRowBox).not.toBeNull();
+    if (anaHandleBox && brunoRowBox) {
+      const startX = anaHandleBox.x + anaHandleBox.width / 2;
+      const startY = anaHandleBox.y + anaHandleBox.height / 2;
+      const targetY = brunoRowBox.y + brunoRowBox.height * 0.8;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(startX, targetY, { steps: 14 });
+      await page.mouse.up();
+    }
+    await expect(page.getByTestId('player-row-0').locator('input')).toHaveValue('Bruno');
+    await expect(page.getByTestId('player-row-1').locator('input')).toHaveValue('Ana');
+
+    const setupReorderOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(setupReorderOverflow).toBe(false);
+
     // Ativa Só Texto e verifica que revelar papel do votado começa desmarcado
     await page.getByRole('button', { name: /Voz & Mesa/i }).click();
     await page.getByRole('button', { name: 'Só Texto' }).click();
@@ -183,7 +208,30 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await page.getByTestId('start-match-btn').click();
     await expect(page.getByText('Distribuição Secreta')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Noite 1 na Vila' })).toBeVisible();
+    await expect(page.getByTestId('night-order-preview')).toContainText('1. Bruno');
     await expect(page.getByTestId('narrator-caption')).toContainText('Ninguém precisa fechar os olhos');
+
+    // Reordena Bruno de volta para a 2ª posição pelo modal entre rodadas (Ana volta a 1ª)
+    await page.getByTestId('open-reorder-players-btn').click();
+    await expect(page.getByTestId('reorder-players-modal')).toBeVisible();
+    const brunoModalHandle = page.getByTestId('modal-drag-handle-player-default-2');
+    const modalRow1 = page.getByTestId('reorder-modal-row-1');
+    const bmBox = await brunoModalHandle.boundingBox();
+    const mr1Box = await modalRow1.boundingBox();
+    expect(bmBox).not.toBeNull();
+    expect(mr1Box).not.toBeNull();
+    if (bmBox && mr1Box) {
+      const mx = bmBox.x + bmBox.width / 2;
+      const my = bmBox.y + bmBox.height / 2;
+      await page.mouse.move(mx, my);
+      await page.mouse.down();
+      await page.mouse.move(mx, mr1Box.y + mr1Box.height * 0.8, { steps: 14 });
+      await page.mouse.up();
+    }
+    await expect(page.getByTestId('reorder-modal-row-0')).toContainText('Ana');
+    await page.getByTestId('close-reorder-modal-btn').click();
+    await expect(page.getByTestId('night-order-preview')).toContainText('1. Ana');
+
     await page.getByTestId('begin-night-steps-btn').click();
 
     const expectedOrder = [

@@ -1412,3 +1412,33 @@ export function submitHunterShot(state: GameState, targetPlayerId: string): Game
     nextPhaseAfterHunter: null,
   };
 }
+
+/** Reordena a lista de jogadores entre rodadas sem alterar o turno em andamento. */
+export function reorderMatchPlayers(state: GameState, orderedPlayerIds: string[]): GameState {
+  if (state.phase === 'night_step' || state.phase === 'role_reveal') {
+    return state;
+  }
+
+  const byId = new Map(state.players.map((p) => [p.id, p]));
+  const seen = new Set<string>();
+  const reordered: PlayerState[] = [];
+
+  for (const id of orderedPlayerIds) {
+    if (seen.has(id)) continue;
+    const player = byId.get(id);
+    if (!player) continue;
+    seen.add(id);
+    reordered.push(player);
+  }
+
+  for (const player of state.players) {
+    if (!seen.has(player.id)) {
+      reordered.push(player);
+    }
+  }
+
+  return {
+    ...state,
+    players: reordered,
+  };
+}

@@ -41,6 +41,7 @@ import type {
 import type { SavedPhotoEntry, SavedPlayerDto } from '../../storage/api';
 import { AVATAR_BG_COLORS, AVATAR_EMOJIS } from '../../storage/impl/localStorageAdapter';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
+import { SortablePlayerList } from './SortablePlayerList';
 
 interface SetupScreenProps {
   players: PlayerInput[];
@@ -56,6 +57,7 @@ interface SetupScreenProps {
   onAddPlayer: (name: string, avatar: PlayerAvatar) => void;
   onUpdatePlayerName: (playerId: string, name: string) => void;
   onRemovePlayer: (playerId: string) => void;
+  onReorderPlayers: (orderedIds: string[]) => void;
   onFillToTen: () => void;
   onLoadLastRoster: () => void;
   onAddSavedPlayer: (saved: SavedPlayerDto) => void;
@@ -104,6 +106,7 @@ export function SetupScreen(props: SetupScreenProps) {
     onAddPlayer,
     onUpdatePlayerName,
     onRemovePlayer,
+    onReorderPlayers,
     onFillToTen,
     onLoadLastRoster,
     onAddSavedPlayer,
@@ -388,55 +391,61 @@ export function SetupScreen(props: SetupScreenProps) {
             {/* Lista de jogadores ativos */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-3 px-0.5 text-xs text-slate-400">
-                <span>Toque no avatar para escolher emoji ou foto</span>
+                <span>Arraste ⋮⋮ para ordenar · toque no avatar para foto/emoji</span>
                 <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-800/90 px-2.5 py-1 text-[11px] font-bold text-amber-300 tabular-nums">
                   {players.length} na roda
                 </span>
               </div>
 
-              {players.map((player, index) => (
-                <div
-                  key={player.id}
-                  data-testid={`player-row-${index}`}
-                  className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#111726] px-3.5 py-3"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onOpenAvatarPicker(player.id)}
-                    className="group relative shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    aria-label={`Alterar avatar de ${player.name}`}
-                  >
-                    <PlayerAvatarBadge avatar={player.avatar} name={player.name} size="md" />
-                    <span
-                      className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 ring-2 ring-[#111726]"
-                      aria-hidden="true"
-                    >
-                      <Pencil className="h-2.5 w-2.5" />
+              <SortablePlayerList
+                items={players}
+                onReorder={onReorderPlayers}
+                testIdPrefix="setup"
+                rowTestIdPrefix="player-row"
+                renderRowContent={(player, index) => (
+                  <>
+                    <span className="w-4 shrink-0 text-center text-[11px] font-bold text-slate-400 tabular-nums">
+                      {index + 1}
                     </span>
-                  </button>
 
-                  <div className="min-w-0 flex-1">
-                    <input
-                      type="text"
-                      value={player.name}
-                      maxLength={24}
-                      onChange={(e) => onUpdatePlayerName(player.id, e.target.value)}
-                      aria-label={`Nome do jogador ${index + 1}`}
-                      className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm font-semibold text-white hover:border-slate-700 focus:border-amber-400 focus:bg-[#080B13] focus:outline-none"
-                    />
-                  </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenAvatarPicker(player.id)}
+                      className="group relative shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-amber-400"
+                      aria-label={`Alterar avatar de ${player.name}`}
+                    >
+                      <PlayerAvatarBadge avatar={player.avatar} name={player.name} size="md" />
+                      <span
+                        className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-slate-950 ring-2 ring-[#111726]"
+                        aria-hidden="true"
+                      >
+                        <Pencil className="h-2.5 w-2.5" />
+                      </span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onRemovePlayer(player.id)}
-                    disabled={players.length <= 1}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 disabled:opacity-30"
-                    aria-label={`Remover ${player.name}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0 flex-1">
+                      <input
+                        type="text"
+                        value={player.name}
+                        maxLength={24}
+                        onChange={(e) => onUpdatePlayerName(player.id, e.target.value)}
+                        aria-label={`Nome do jogador ${index + 1}`}
+                        className="w-full rounded-lg border border-transparent bg-transparent px-1.5 py-1.5 text-sm font-semibold text-white hover:border-slate-700 focus:border-amber-400 focus:bg-[#080B13] focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onRemovePlayer(player.id)}
+                      disabled={players.length <= 1}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 disabled:opacity-30"
+                      aria-label={`Remover ${player.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
+              />
             </div>
           </section>
         )}
