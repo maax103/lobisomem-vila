@@ -95,9 +95,9 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     // Abre catálogo completo de personagens e fecha
     await page.getByTestId('open-catalog-btn').click();
     await expect(page.getByRole('heading', { name: 'Catálogo de Papéis' })).toBeVisible();
-    await expect(page.getByText('Lobisomem Alfa')).toBeVisible();
-    await expect(page.getByText('Vidente de Aura')).toBeVisible();
-    await expect(page.getByText('Bobo da Corte')).toBeVisible();
+    await expect(page.getByTestId('catalog-role-card-lobisomem_alfa')).toBeVisible();
+    await expect(page.getByTestId('catalog-role-card-vidente_aura')).toBeVisible();
+    await expect(page.getByTestId('catalog-role-card-bobo_da_corte')).toBeVisible();
     await page.getByTestId('close-catalog-btn').click();
 
     // Envia uma foto para o avatar da Ana e garante salvamento
