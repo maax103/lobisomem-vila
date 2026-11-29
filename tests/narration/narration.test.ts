@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { NarratorController } from '../../src/narration/impl/narratorController';
 import {
   buildDawnSpeech,
+  buildNightIntroSpeech,
   buildNightStepSpeech,
+  buildPassTurnSpeech,
   buildVictorySpeech,
 } from '../../src/narration/impl/scriptBuilder';
 import { AmbienceEngine } from '../../src/narration/impl/ambienceEngine';
@@ -31,6 +33,30 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
     expect(buildVictorySpeech({ winnerTitle: 'Vitória da Vila!', reason: 'Todos os lobos caíram.' })).toContain(
       'Vitória da Vila!',
     );
+
+    const openNight1 = buildNightIntroSpeech(1, 'passar_celular');
+    expect(openNight1).toContain('Ninguém precisa fechar os olhos');
+    expect(openNight1).toContain('ordem da roda');
+
+    const openNight2 = buildNightIntroSpeech(2, 'passar_celular');
+    expect(openNight2).toContain('olhos abertos');
+
+    expect(buildPassTurnSpeech('Ana', true)).toContain('passe o celular para Ana');
+    expect(buildPassTurnSpeech('Bruno', false)).toBe('Passe o celular para Bruno.');
+
+    const openDawn = buildDawnSpeech({
+      round: 1,
+      victimNames: ['Diego'],
+      savedFromAttack: false,
+      elderSurvived: false,
+      mode: 'passar_celular',
+      convertedToWolf: true,
+      spyCaught: true,
+    });
+    expect(openDawn).not.toContain('abrir os olhos');
+    expect(openDawn).toContain('turnos secretos');
+    expect(openDawn).toContain('novo aliado');
+    expect(openDawn).toContain('espiar');
   });
 
   it('usa Piper quando baixado e cai para WebSpeech em fallback quando falha', async () => {

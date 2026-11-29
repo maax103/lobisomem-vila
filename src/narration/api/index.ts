@@ -1,6 +1,7 @@
 export type {
   AmbienceMood,
   DawnNarrationInput,
+  NarrationMode,
   NarrationPlaybackState,
   NightCueInput,
   PiperVoiceId,

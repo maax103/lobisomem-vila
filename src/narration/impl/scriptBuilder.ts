@@ -1,5 +1,6 @@
 import type {
   DawnNarrationInput,
+  NarrationMode,
   NightCueInput,
   VictoryNarrationInput,
   VoteNarrationInput,
@@ -16,11 +17,25 @@ export function buildNarratorTestPhrase(): string {
   return 'A noite cai sobre a vila. Todos fechem os olhos e preparem seus argumentos.';
 }
 
-export function buildNightIntroSpeech(round: number): string {
+export function buildNightIntroSpeech(round: number, mode?: NarrationMode): string {
+  if (mode === 'passar_celular') {
+    if (round === 1) {
+      return 'Cai a primeira noite na vila. Ninguém precisa fechar os olhos! Passem o celular na ordem da roda para cada jogador registrar seu turno em segredo.';
+    }
+    return `Cai a noite número ${round}. Continuem de olhos abertos e passem o celular na ordem dos sobreviventes.`;
+  }
+
   if (round === 1) {
     return 'Cai a primeira noite na vila. Todos fechem os olhos e façam silêncio absoluto.';
   }
   return `Cai a noite número ${round}. Todos os sobreviventes fecham os olhos agora.`;
+}
+
+export function buildPassTurnSpeech(playerName: string, isFirstTurn: boolean): string {
+  if (isFirstTurn) {
+    return `Começando pela ordem da roda: passe o celular para ${playerName}.`;
+  }
+  return `Passe o celular para ${playerName}.`;
 }
 
 export function buildNightStepSpeech(input: NightCueInput): string {
@@ -76,20 +91,31 @@ export function buildNightSleepSpeech(step: NightCueInput['step']): string {
 }
 
 export function buildDawnSpeech(input: DawnNarrationInput): string {
-  const parts: string[] = [`O sol nasce para o dia ${input.round}. Todos podem abrir os olhos.`];
+  const parts: string[] = [
+    input.mode === 'passar_celular'
+      ? `O sol nasce para o dia ${input.round}! Todos os turnos secretos foram registrados. Veja o que aconteceu na madrugada.`
+      : `O sol nasce para o dia ${input.round}. Todos podem abrir os olhos.`,
+  ];
 
   if (input.victimNames.length === 0) {
     if (input.savedFromAttack) {
       parts.push('Houve um ataque na madrugada, mas alguém foi salvo a tempo. Ninguém morreu.');
     } else if (input.elderSurvived) {
       parts.push('Um rugido ecoou na escuridão, mas o Ancião resistiu ao ataque. Ninguém morreu.');
-    } else {
+    } else if (!input.convertedToWolf) {
       parts.push('A madrugada foi tranquila e ninguém foi eliminado.');
     }
   } else if (input.victimNames.length === 1) {
     parts.push(`Infelizmente, a vila acordou sem ${input.victimNames[0]}.`);
   } else {
     parts.push(`Uma noite trágica: a vila perdeu ${formatNameList(input.victimNames)}.`);
+  }
+
+  if (input.convertedToWolf) {
+    parts.push('Um uivo diferente ecoou na madrugada: a alcateia pode ter ganhado um novo aliado.');
+  }
+  if (input.spyCaught) {
+    parts.push('Alguém se arriscou a espiar a alcateia nas sombras e acabou descoberto.');
   }
 
   return parts.join(' ');

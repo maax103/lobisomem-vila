@@ -108,7 +108,7 @@ export interface PlayerState {
   wolfInfected: boolean;
 }
 
-export type GameMode = 'mesa_guiada' | 'moderador';
+export type GameMode = 'passar_celular' | 'mesa_guiada' | 'moderador';
 
 export type GamePhase =
   | 'setup'
@@ -147,10 +147,54 @@ export interface NightStepState {
   witchAttackedTargetId?: string | null;
 }
 
+export type PassNightActionKind =
+  | 'cupido'
+  | 'macom'
+  | 'lacaio'
+  | 'guardiao'
+  | 'lobisomem'
+  | 'bruxa'
+  | 'vidente'
+  | 'lider_culto'
+  | 'menininha'
+  | 'passivo';
+
+export interface PassNightTurnState {
+  playerId: string;
+  roleId: RoleId;
+  actionKind: PassNightActionKind;
+  title: string;
+  subtitle: string;
+  requiresTargetCount: 0 | 1 | 2;
+  packVotesSoFar?: Array<{
+    wolfId: string;
+    wolfName: string;
+    targetId: string;
+    targetName: string;
+  }>;
+  knownWolfAttackTargetId?: string | null;
+  wolvesStillPending?: boolean;
+  canAlphaInfect?: boolean;
+  knownAllyIds?: string[];
+  loverPartnerId?: string | null;
+  privateNotices?: string[];
+}
+
+export interface PassNightTurnSubmission {
+  targetIds?: string[];
+  alphaInfect?: boolean;
+  witchHeal?: boolean;
+  witchPoisonTargetId?: string | null;
+  girlSpied?: boolean;
+  girlCaught?: boolean;
+  decoyTargetId?: string | null;
+}
+
 export interface NightChoices {
   cupidPair?: [string, string];
   guardianTargetId?: string | null;
   wolfTargetId?: string | null;
+  wolfVotes?: Record<string, string>;
   caughtSpyId?: string | null;
   alphaInfect?: boolean;
   witchHeal?: boolean;
@@ -196,6 +240,8 @@ export interface DawnReport {
   deadPlayerIds: string[];
   savedFromAttack: boolean;
   elderSurvived: boolean;
+  convertedToWolf?: boolean;
+  spyCaught?: boolean;
   events: string[];
 }
 
@@ -215,6 +261,11 @@ export interface GameState {
   nightQueue: NightStepType[];
   nightStepIndex: number;
   currentNightStep: NightStepState | null;
+  passTurnQueue: string[];
+  passTurnIndex: number;
+  currentPassTurn: PassNightTurnState | null;
+  notifiedConvertedIds: string[];
+  notifiedPromotedIds: string[];
   nightChoices: NightChoices;
   lastGuardianTargetId: string | null;
   alphaInfectionUsed: boolean;

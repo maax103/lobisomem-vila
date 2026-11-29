@@ -62,8 +62,30 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await expect(page.getByRole('img', { name: 'Ana' })).toBeVisible();
     await page.getByRole('button', { name: 'Fechar modal de avatar' }).click();
 
-    // Confere os 3 sets de 10 jogadores
+    // Confere os 3 sets de 10 jogadores e garante ausência de truncamento nas descrições dos personagens
     await page.getByRole('button', { name: /Papéis \(10\)/i }).click();
+    const roleCardsAudit = await page.evaluate(() => {
+      const summaries = Array.from(document.querySelectorAll('[data-testid^="role-summary-"]'));
+      return summaries.map((el) => {
+        const style = window.getComputedStyle(el);
+        return {
+          id: el.getAttribute('data-testid'),
+          webkitLineClamp: style.webkitLineClamp,
+          clipped: el.scrollHeight > el.clientHeight + 2 || style.textOverflow === 'ellipsis',
+        };
+      });
+    });
+    expect(roleCardsAudit.length).toBe(18);
+    for (const card of roleCardsAudit) {
+      expect(card.webkitLineClamp).not.toBe('2');
+      expect(card.clipped).toBe(false);
+    }
+
+    const rolesOverflow = await page.evaluate(() => {
+      return document.documentElement.scrollWidth > document.documentElement.clientWidth;
+    });
+    expect(rolesOverflow).toBe(false);
+
     await page.getByRole('button', { name: /Intrigas & Blefe/i }).click();
     await expect(page.getByTestId('role-count-bobo_da_corte')).toHaveText('1');
     await page.getByRole('button', { name: /Lua de Sangue/i }).click();
@@ -108,6 +130,90 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await page.getByTestId('confirm-vote-eliminate-btn').click();
 
     await expect(page.getByText('A Vila Dorme')).toBeVisible();
+    expect(pageErrors).toEqual([]);
+    expect(failedResponses).toEqual([]);
+  });
+
+  test('modo padrão Passar o Celular (Olhos Abertos) executa turnos na ordem dos jogadores e o narrador resume o amanhecer', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const failedResponses: string[] = [];
+
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+    page.on('response', (res) => {
+      if (res.status() >= 400 && res.url().startsWith('http://127.0.0.1')) {
+        failedResponses.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.goto('/');
+    await expect(page.getByTestId('active-mode-banner')).toContainText(
+      'Passar o Celular (Olhos Abertos)',
+    );
+
+    // Ativa Só Texto para áudio determinístico no CI mantendo o modo padrão selecionado
+    await page.getByRole('button', { name: /Voz & Mesa/i }).click();
+    await page.getByRole('button', { name: 'Só Texto' }).click();
+    await expect(page.getByTestId('mode-passar-celular-btn')).toContainText('Padrão');
+
+    await page.getByTestId('start-match-btn').click();
+    await expect(page.getByText('Distribuição Secreta')).toBeVisible();
+
+    for (let i = 0; i < 10; i++) {
+      await page.getByTestId('confirm-reveal-next-btn').click();
+    }
+
+    await expect(page.getByRole('heading', { name: 'Noite 1 na Vila' })).toBeVisible();
+    await expect(page.getByTestId('narrator-caption')).toContainText('Ninguém precisa fechar os olhos');
+    await page.getByTestId('begin-night-steps-btn').click();
+
+    const expectedOrder = [
+      'Ana',
+      'Bruno',
+      'Carla',
+      'Diego',
+      'Elena',
+      'Felipe',
+      'Gabi',
+      'Hugo',
+      'Iara',
+      'João',
+    ];
+
+    for (const expectedName of expectedOrder) {
+      await expect(page.getByTestId('pass-turn-player-name')).toHaveText(expectedName);
+      await page.getByTestId('unlock-pass-turn-btn').click();
+
+      const actionKind = await page
+        .getByTestId('pass-turn-action-kind')
+        .getAttribute('data-action');
+
+      if (
+        actionKind === 'lobisomem' ||
+        actionKind === 'guardiao' ||
+        actionKind === 'lider_culto'
+      ) {
+        await page.locator('[data-testid^="night-target-"]').first().click();
+      } else if (actionKind === 'vidente') {
+        await page.locator('[data-testid^="night-target-"]').nth(1).click();
+        await page.getByTestId('seer-reveal-btn').click();
+      }
+
+      await page.getByTestId('confirm-pass-turn-btn').click();
+    }
+
+    await expect(page.getByRole('heading', { name: 'Amanhecer na Vila' })).toBeVisible();
+    await expect(page.getByTestId('narrator-caption')).toContainText('turnos secretos');
+    await expect(page.getByTestId('narrator-caption')).not.toContainText('abrir os olhos');
+
+    await page.getByTestId('open-debate-btn').click();
+    await page.getByTestId('go-to-vote-btn').click();
+    await page.getByTestId('skip-vote-btn').click();
+
+    await expect(page.getByRole('heading', { name: 'Noite 2 na Vila' })).toBeVisible();
     expect(pageErrors).toEqual([]);
     expect(failedResponses).toEqual([]);
   });

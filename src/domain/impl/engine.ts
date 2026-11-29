@@ -5,6 +5,9 @@ import type {
   NightStepState,
   NightStepSubmission,
   NightStepType,
+  PassNightActionKind,
+  PassNightTurnState,
+  PassNightTurnSubmission,
   PlayerState,
   RoleDeck,
   RoleId,
@@ -64,6 +67,77 @@ function getPlayer(players: PlayerState[], id: string | null | undefined): Playe
 
 function isWolfAlignedForWin(player: PlayerState): boolean {
   return isPackWolfRole(player.currentRole) || player.wolfInfected;
+}
+
+function linkLoversPair(
+  players: PlayerState[],
+  events: RoundEvent[],
+  round: number,
+  idA: string,
+  idB: string,
+): { players: PlayerState[]; events: RoundEvent[] } {
+  if (!idA || !idB || idA === idB) {
+    throw new Error('O Cupido precisa escolher 2 jogadores distintos.');
+  }
+  const playerA = getPlayer(players, idA);
+  const playerB = getPlayer(players, idB);
+  if (!playerA?.alive || !playerB?.alive) {
+    throw new Error('Os dois Amantes escolhidos precisam estar vivos.');
+  }
+  const nextPlayers = players.map((p) => {
+    if (p.id === idA) return { ...p, isLover: true, loverPartnerId: idB };
+    if (p.id === idB) return { ...p, isLover: true, loverPartnerId: idA };
+    return p;
+  });
+  const nextEvents = [
+    ...events,
+    makeEvent(round, 'noite', 'cupido', 'O Cupido uniu dois Amantes em segredo.', [idA, idB]),
+  ];
+  return { players: nextPlayers, events: nextEvents };
+}
+
+function resolveWolfTargetFromVotes(
+  players: PlayerState[],
+  wolfVotes: Record<string, string>,
+): string | null {
+  const counts = new Map<string, number>();
+  const lastOrder = new Map<string, number>();
+  const alphaWolf = players.find((p) => p.alive && p.currentRole === 'lobisomem_alfa');
+  const alphaVote = alphaWolf ? wolfVotes[alphaWolf.id] : undefined;
+
+  let order = 0;
+  for (const p of players) {
+    const targetId = wolfVotes[p.id];
+    if (!targetId) continue;
+    counts.set(targetId, (counts.get(targetId) ?? 0) + 1);
+    lastOrder.set(targetId, order++);
+  }
+  for (const [wolfId, targetId] of Object.entries(wolfVotes)) {
+    if (players.some((p) => p.id === wolfId)) continue;
+    counts.set(targetId, (counts.get(targetId) ?? 0) + 1);
+    lastOrder.set(targetId, order++);
+  }
+
+  if (counts.size === 0) return null;
+
+  const maxCount = Math.max(...counts.values());
+  const tiedTargets = Array.from(counts.entries())
+    .filter(([, c]) => c === maxCount)
+    .map(([id]) => id);
+
+  if (tiedTargets.length === 1) return tiedTargets[0]!;
+  if (alphaVote && tiedTargets.includes(alphaVote)) return alphaVote;
+
+  let latestTarget = tiedTargets[0]!;
+  let highestOrder = lastOrder.get(latestTarget) ?? -1;
+  for (const targetId of tiedTargets) {
+    const targetOrder = lastOrder.get(targetId) ?? -1;
+    if (targetOrder > highestOrder) {
+      highestOrder = targetOrder;
+      latestTarget = targetId;
+    }
+  }
+  return latestTarget;
 }
 
 export function evaluateWinner(state: GameState): WinnerResult | null {
@@ -295,6 +369,191 @@ function buildInitialNightQueue(state: GameState): NightStepType[] {
   return queue;
 }
 
+function buildPassNightTurnState(
+  state: GameState,
+  playerId: string,
+  turnIndex: number,
+): PassNightTurnState {
+  const player = getPlayer(state.players, playerId);
+  if (!player) {
+    throw new Error('Jogador do turno noturno não encontrado.');
+  }
+
+  const alive = getAlivePlayers(state);
+  const privateNotices: string[] = [];
+
+  if (player.wolfInfected && !state.notifiedConvertedIds.includes(player.id)) {
+    privateNotices.push('🐺 Você foi mordido(a) na última noite e agora faz parte da Alcateia!');
+  }
+  if (
+    player.initialRole === 'vidente_aprendiz' &&
+    player.currentRole === 'vidente' &&
+    !state.notifiedPromotedIds.includes(player.id)
+  ) {
+    privateNotices.push(
+      '🔮 A Vidente caiu! Você assumiu os poderes da Vidente e já pode investigar nesta noite.',
+    );
+  }
+  if (player.currentRole === 'anciao' && player.elderShieldUsed) {
+    privateNotices.push(
+      '🪵 Seu escudo do Ancião já absorveu um ataque noturno; o próximo ataque será fatal.',
+    );
+  }
+
+  const loverPartnerId = player.isLover ? (player.loverPartnerId ?? null) : null;
+  const aliveWolves = alive.filter((p) => isWolfAlignedForWin(p));
+  const aliveMasons = alive.filter((p) => p.currentRole === 'macom');
+
+  const makeTurn = (
+    actionKind: PassNightActionKind,
+    title: string,
+    subtitle: string,
+    requiresTargetCount: 0 | 1 | 2,
+    extra: Partial<PassNightTurnState> = {},
+  ): PassNightTurnState => ({
+    playerId: player.id,
+    roleId: player.currentRole,
+    actionKind,
+    title,
+    subtitle,
+    requiresTargetCount,
+    loverPartnerId,
+    ...(privateNotices.length > 0 ? { privateNotices } : {}),
+    ...extra,
+  });
+
+  if (isWolfAlignedForWin(player)) {
+    const votes = state.nightChoices.wolfVotes ?? {};
+    const packVotesSoFar = Object.entries(votes).map(([wolfId, targetId]) => ({
+      wolfId,
+      wolfName: getPlayer(state.players, wolfId)?.name ?? 'Lobisomem',
+      targetId,
+      targetName: getPlayer(state.players, targetId)?.name ?? 'Alvo',
+    }));
+    return makeTurn(
+      'lobisomem',
+      'Alcateia — Ataque Noturno',
+      'Escolha em segredo quem a alcateia deve atacar esta noite.',
+      1,
+      {
+        knownAllyIds: aliveWolves.map((w) => w.id),
+        packVotesSoFar,
+        canAlphaInfect: player.currentRole === 'lobisomem_alfa' && !state.alphaInfectionUsed,
+      },
+    );
+  }
+
+  if (player.currentRole === 'cupido' && state.round === 1 && !state.players.some((p) => p.isLover)) {
+    return makeTurn(
+      'cupido',
+      'Cupido',
+      'Escolha 2 jogadores para unir como Amantes nesta partida.',
+      2,
+    );
+  }
+
+  if (player.currentRole === 'guardiao') {
+    return makeTurn(
+      'guardiao',
+      'Guardião',
+      state.lastGuardianTargetId
+        ? 'Escolha 1 pessoa para proteger hoje (não pode repetir o alvo da noite passada).'
+        : 'Escolha 1 pessoa para proteger contra o ataque dos lobos.',
+      1,
+    );
+  }
+
+  if (player.currentRole === 'bruxa' && (!state.witchHealUsed || !state.witchPoisonUsed)) {
+    const remainingIds = state.passTurnQueue.slice(turnIndex + 1);
+    const wolvesStillPending = remainingIds.some((id) => {
+      const rp = getPlayer(state.players, id);
+      return rp ? isWolfAlignedForWin(rp) : false;
+    });
+    const knownWolfAttackTargetId =
+      !wolvesStillPending && !state.witchHealUsed
+        ? resolveWolfTargetFromVotes(state.players, state.nightChoices.wolfVotes ?? {})
+        : null;
+
+    return makeTurn(
+      'bruxa',
+      'Bruxa',
+      wolvesStillPending
+        ? 'Os lobos ainda vão agir nesta noite. Você pode usar sua Cura preventiva ou seu Veneno.'
+        : 'Veja se quer usar sua poção de cura ou sua poção de veneno.',
+      0,
+      {
+        wolvesStillPending,
+        knownWolfAttackTargetId,
+      },
+    );
+  }
+
+  if (player.currentRole === 'vidente') {
+    return makeTurn(
+      'vidente',
+      'Vidente',
+      'Escolha 1 jogador para investigar sua verdadeira natureza.',
+      1,
+    );
+  }
+
+  if (player.currentRole === 'lider_culto') {
+    const hasConvertible = alive.some((p) => !p.inCult);
+    return makeTurn(
+      'lider_culto',
+      'Líder de Culto',
+      hasConvertible
+        ? 'Escolha 1 jogador vivo para converter ao seu culto.'
+        : 'Todos os sobreviventes já fazem parte do seu culto.',
+      hasConvertible ? 1 : 0,
+    );
+  }
+
+  if (player.currentRole === 'macom') {
+    return makeTurn(
+      state.round === 1 ? 'macom' : 'passivo',
+      state.round === 1 ? 'Maçons' : 'Turno Secreto (Maçom)',
+      state.round === 1
+        ? 'Reconheça quem são os outros Maçons inocentes na roda.'
+        : 'Nenhum poder ativo agora. Você pode fazer um palpite secreto para disfarce e passar o celular.',
+      0,
+      {
+        knownAllyIds: aliveMasons.map((m) => m.id),
+      },
+    );
+  }
+
+  if (player.currentRole === 'lacaio') {
+    return makeTurn(
+      state.round === 1 ? 'lacaio' : 'passivo',
+      state.round === 1 ? 'Lacaio' : 'Turno Secreto (Lacaio)',
+      state.round === 1
+        ? 'Veja em segredo quem são os Lobisomens que você ajuda na vila.'
+        : 'Nenhum poder ativo agora. Você pode simular uma escolha para disfarce e ajudar os lobos no dia.',
+      0,
+      {
+        knownAllyIds: aliveWolves.map((w) => w.id),
+      },
+    );
+  }
+
+  if (player.currentRole === 'menininha') {
+    return makeTurn(
+      'menininha',
+      'Menininha',
+      'Você pode espiar nas sombras para obter uma pista de 2 suspeitos (arriscado!) ou ficar quieta em segurança.',
+      0,
+    );
+  }
+
+  return makeTurn(
+    'passivo',
+    'Turno Secreto',
+    'Você não tem ação obrigatória à noite. Se quiser, toque em alguém como disfarce para despistar olhares e passe o celular.',
+    0,
+  );
+}
+
 export function createMatch(options: CreateMatchOptions): GameState {
   const { players, deck, config, rng = Math.random } = options;
   if (players.length < 4) {
@@ -338,6 +597,11 @@ export function createMatch(options: CreateMatchOptions): GameState {
     nightQueue: [],
     nightStepIndex: 0,
     currentNightStep: null,
+    passTurnQueue: [],
+    passTurnIndex: 0,
+    currentPassTurn: null,
+    notifiedConvertedIds: [],
+    notifiedPromotedIds: [],
     nightChoices: {},
     lastGuardianTargetId: null,
     alphaInfectionUsed: false,
@@ -352,18 +616,47 @@ export function createMatch(options: CreateMatchOptions): GameState {
   };
 }
 
-export function markRoleRevealed(state: GameState): GameState {
+export function markRoleRevealed(
+  state: GameState,
+  options?: { cupidPair?: [string, string] },
+): GameState {
   if (state.phase !== 'role_reveal') return state;
+
+  let nextPlayers = state.players;
+  let nextEvents = state.events;
+  const currentPlayer = state.players[state.revealIndex];
+
+  if (
+    state.config.mode === 'passar_celular' &&
+    options?.cupidPair &&
+    currentPlayer?.currentRole === 'cupido' &&
+    !state.players.some((p) => p.isLover)
+  ) {
+    const linked = linkLoversPair(
+      nextPlayers,
+      nextEvents,
+      state.round,
+      options.cupidPair[0],
+      options.cupidPair[1],
+    );
+    nextPlayers = linked.players;
+    nextEvents = linked.events;
+  }
+
   const nextIndex = state.revealIndex + 1;
-  if (nextIndex >= state.players.length) {
+  if (nextIndex >= nextPlayers.length) {
     return {
       ...state,
-      revealIndex: state.players.length,
+      players: nextPlayers,
+      events: nextEvents,
+      revealIndex: nextPlayers.length,
       phase: 'night_intro',
     };
   }
   return {
     ...state,
+    players: nextPlayers,
+    events: nextEvents,
     revealIndex: nextIndex,
   };
 }
@@ -378,12 +671,41 @@ export function revealAllRolesForModerator(state: GameState): GameState {
 }
 
 export function startNight(state: GameState): GameState {
+  if (state.config.mode === 'passar_celular') {
+    const passTurnQueue = getAlivePlayers(state).map((p) => p.id);
+    const baseState: GameState = {
+      ...state,
+      phase: passTurnQueue.length > 0 ? 'night_step' : 'dawn_report',
+      nightQueue: [],
+      nightStepIndex: 0,
+      currentNightStep: null,
+      passTurnQueue,
+      passTurnIndex: 0,
+      currentPassTurn: null,
+      nightChoices: {},
+      dawnReport: null,
+      lastLynchedPlayerId: null,
+    };
+
+    if (passTurnQueue.length === 0) {
+      return resolveNightToDawn(baseState);
+    }
+
+    return {
+      ...baseState,
+      currentPassTurn: buildPassNightTurnState(baseState, passTurnQueue[0]!, 0),
+    };
+  }
+
   const queue = buildInitialNightQueue(state);
   const baseState: GameState = {
     ...state,
     phase: queue.length > 0 ? 'night_step' : 'dawn_report',
     nightQueue: queue,
     nightStepIndex: 0,
+    passTurnQueue: [],
+    passTurnIndex: 0,
+    currentPassTurn: null,
     nightChoices: {},
     dawnReport: null,
     lastLynchedPlayerId: null,
@@ -408,7 +730,7 @@ export function submitNightStep(state: GameState, submission: NightStepSubmissio
   let nextPlayers = state.players;
   const nextQueue = [...state.nightQueue];
   const nextChoices = { ...state.nightChoices };
-  const nextEvents = [...state.events];
+  let nextEvents = [...state.events];
   let witchHealUsed = state.witchHealUsed;
   let witchPoisonUsed = state.witchPoisonUsed;
 
@@ -416,20 +738,12 @@ export function submitNightStep(state: GameState, submission: NightStepSubmissio
 
   switch (currentStep) {
     case 'cupido': {
-      if (targets.length !== 2 || targets[0] === targets[1]) {
-        throw new Error('O Cupido precisa escolher 2 jogadores distintos.');
-      }
-      const [idA, idB] = [targets[0]!, targets[1]!];
-      nextPlayers = nextPlayers.map((p) => {
-        if (p.id === idA) return { ...p, isLover: true, loverPartnerId: idB };
-        if (p.id === idB) return { ...p, isLover: true, loverPartnerId: idA };
-        return p;
-      });
+      const [idA, idB] = [targets[0] ?? '', targets[1] ?? ''];
+      const linked = linkLoversPair(nextPlayers, nextEvents, state.round, idA, idB);
+      nextPlayers = linked.players;
+      nextEvents = linked.events;
       nextChoices.cupidPair = [idA, idB];
       nextQueue.splice(state.nightStepIndex + 1, 0, 'amantes_reconhecimento');
-      nextEvents.push(
-        makeEvent(state.round, 'noite', 'cupido', 'O Cupido uniu dois Amantes em segredo.', [idA, idB]),
-      );
       break;
     }
     case 'amantes_reconhecimento':
@@ -536,6 +850,178 @@ export function submitNightStep(state: GameState, submission: NightStepSubmissio
   };
 }
 
+export function rollGirlSpyClue(
+  state: GameState,
+  girlPlayerId: string,
+  rng: () => number = Math.random,
+): { suspectIds: string[]; caught: boolean } {
+  const alive = getAlivePlayers(state).filter((p) => p.id !== girlPlayerId);
+  const wolves = alive.filter((p) => isWolfAlignedForWin(p));
+  const innocents = alive.filter((p) => !isWolfAlignedForWin(p));
+  const pickedWolf = wolves.length > 0 ? wolves[Math.floor(rng() * wolves.length)] : undefined;
+  const pickedInnocent =
+    innocents.length > 0 ? innocents[Math.floor(rng() * innocents.length)] : undefined;
+
+  const rawPair = [pickedWolf?.id, pickedInnocent?.id].filter((id): id is string => Boolean(id));
+  if (rawPair.length < 2) {
+    const extra = alive.find((p) => !rawPair.includes(p.id));
+    if (extra) rawPair.push(extra.id);
+  }
+
+  const suspectIds = rawPair.length === 2 && rng() < 0.5 ? [rawPair[1]!, rawPair[0]!] : rawPair;
+  return {
+    suspectIds,
+    caught: rng() < 0.35,
+  };
+}
+
+export function submitPassNightTurn(
+  state: GameState,
+  submission: PassNightTurnSubmission,
+): GameState {
+  if (state.phase !== 'night_step' || !state.currentPassTurn) {
+    return state;
+  }
+
+  const turn = state.currentPassTurn;
+  let nextPlayers = state.players;
+  const nextChoices = { ...state.nightChoices };
+  let nextEvents = [...state.events];
+  let witchHealUsed = state.witchHealUsed;
+  let witchPoisonUsed = state.witchPoisonUsed;
+  const targets = submission.targetIds ?? [];
+
+  switch (turn.actionKind) {
+    case 'cupido': {
+      const [idA, idB] = [targets[0] ?? '', targets[1] ?? ''];
+      const linked = linkLoversPair(nextPlayers, nextEvents, state.round, idA, idB);
+      nextPlayers = linked.players;
+      nextEvents = linked.events;
+      nextChoices.cupidPair = [idA, idB];
+      break;
+    }
+    case 'guardiao': {
+      const targetId = targets[0] ?? null;
+      if (!targetId) {
+        throw new Error('O Guardião precisa escolher 1 jogador para proteger.');
+      }
+      if (state.lastGuardianTargetId && targetId === state.lastGuardianTargetId) {
+        throw new Error('O Guardião não pode proteger a mesma pessoa duas noites seguidas.');
+      }
+      nextChoices.guardianTargetId = targetId;
+      break;
+    }
+    case 'lobisomem': {
+      const targetId = targets[0] ?? null;
+      if (!targetId) {
+        throw new Error('Escolha 1 jogador para o voto da alcateia.');
+      }
+      const nextVotes = { ...(nextChoices.wolfVotes ?? {}), [turn.playerId]: targetId };
+      nextChoices.wolfVotes = nextVotes;
+      nextChoices.wolfTargetId = resolveWolfTargetFromVotes(nextPlayers, nextVotes);
+      if (turn.canAlphaInfect && submission.alphaInfect && !state.alphaInfectionUsed) {
+        nextChoices.alphaInfect = true;
+      }
+      break;
+    }
+    case 'bruxa': {
+      if (submission.witchHeal && !witchHealUsed) {
+        nextChoices.witchHeal = true;
+        witchHealUsed = true;
+      }
+      if (submission.witchPoisonTargetId && !witchPoisonUsed) {
+        nextChoices.witchPoisonTargetId = submission.witchPoisonTargetId;
+        witchPoisonUsed = true;
+      }
+      break;
+    }
+    case 'vidente': {
+      const targetId = targets[0] ?? null;
+      if (!targetId) {
+        throw new Error('A Vidente precisa escolher 1 jogador para investigar.');
+      }
+      nextChoices.seerTargetId = targetId;
+      const target = getPlayer(nextPlayers, targetId);
+      const isWolf = target ? isWolfAlignedForWin(target) : false;
+      nextEvents.push(
+        makeEvent(
+          state.round,
+          'noite',
+          'vidente',
+          `Vidente investigou ${target?.name ?? 'um jogador'} (${isWolf ? 'Lobisomem' : 'Inocente'}).`,
+          [targetId],
+        ),
+      );
+      break;
+    }
+    case 'lider_culto': {
+      if (turn.requiresTargetCount === 1) {
+        const targetId = targets[0] ?? null;
+        if (!targetId) {
+          throw new Error('O Líder de Culto precisa escolher 1 jogador para converter.');
+        }
+        const target = getPlayer(nextPlayers, targetId);
+        if (!target || !target.alive || target.inCult) {
+          throw new Error('Escolha 1 sobrevivente que ainda não pertença ao culto.');
+        }
+        nextChoices.cultTargetId = targetId;
+      }
+      break;
+    }
+    case 'menininha': {
+      if (submission.girlSpied && submission.girlCaught) {
+        nextChoices.caughtSpyId = turn.playerId;
+      }
+      break;
+    }
+    case 'macom':
+    case 'lacaio':
+    case 'passivo':
+      break;
+  }
+
+  const actingPlayer = getPlayer(nextPlayers, turn.playerId);
+  const nextNotifiedConvertedIds =
+    actingPlayer?.wolfInfected && !state.notifiedConvertedIds.includes(turn.playerId)
+      ? [...state.notifiedConvertedIds, turn.playerId]
+      : state.notifiedConvertedIds;
+  const nextNotifiedPromotedIds =
+    actingPlayer?.initialRole === 'vidente_aprendiz' &&
+    actingPlayer.currentRole === 'vidente' &&
+    !state.notifiedPromotedIds.includes(turn.playerId)
+      ? [...state.notifiedPromotedIds, turn.playerId]
+      : state.notifiedPromotedIds;
+
+  const nextPassIndex = state.passTurnIndex + 1;
+  const updatedState: GameState = {
+    ...state,
+    players: nextPlayers,
+    passTurnIndex: nextPassIndex,
+    nightChoices: nextChoices,
+    witchHealUsed,
+    witchPoisonUsed,
+    notifiedConvertedIds: nextNotifiedConvertedIds,
+    notifiedPromotedIds: nextNotifiedPromotedIds,
+    events: nextEvents,
+  };
+
+  if (nextPassIndex >= state.passTurnQueue.length) {
+    return resolveNightToDawn({
+      ...updatedState,
+      currentPassTurn: null,
+    });
+  }
+
+  return {
+    ...updatedState,
+    currentPassTurn: buildPassNightTurnState(
+      updatedState,
+      state.passTurnQueue[nextPassIndex]!,
+      nextPassIndex,
+    ),
+  };
+}
+
 function applyDeathsWithCascades(
   players: PlayerState[],
   initialKills: Array<{ playerId: string; cause: string }>,
@@ -623,6 +1109,7 @@ export function resolveNightToDawn(state: GameState): GameState {
   const reportEvents: string[] = [];
   let savedFromAttack = false;
   let elderSurvived = false;
+  let convertedToWolf = false;
 
   // 1. Resolver ataque dos lobos
   if (nightChoices.wolfTargetId) {
@@ -639,6 +1126,7 @@ export function resolveNightToDawn(state: GameState): GameState {
             : 'A poção da Bruxa salvou alguém à beira da morte.',
         );
       } else if (wolfTarget.currentRole === 'amaldicoado') {
+        convertedToWolf = true;
         nextPlayers = nextPlayers.map((p) =>
           p.id === wolfTarget.id ? { ...p, currentRole: 'lobisomem', wolfInfected: true } : p,
         );
@@ -649,6 +1137,7 @@ export function resolveNightToDawn(state: GameState): GameState {
           ]),
         );
       } else if (nightChoices.alphaInfect && !alphaInfectionUsed) {
+        convertedToWolf = true;
         alphaInfectionUsed = true;
         nextPlayers = nextPlayers.map((p) =>
           p.id === wolfTarget.id ? { ...p, currentRole: 'lobisomem', wolfInfected: true } : p,
@@ -693,12 +1182,14 @@ export function resolveNightToDawn(state: GameState): GameState {
   nextPlayers = deathResult.players;
   nextPlayers = promoteApprenticeIfNeeded(nextPlayers, round, nextEvents);
 
+  const spyCaught = Boolean(nightChoices.caughtSpyId);
+
   if (deathResult.eventsText.length > 0) {
     reportEvents.push(...deathResult.eventsText);
     for (const line of deathResult.eventsText) {
       nextEvents.push(makeEvent(round, 'dia', 'night_death', line, deathResult.deadIds));
     }
-  } else if (!savedFromAttack && !elderSurvived) {
+  } else if (!savedFromAttack && !elderSurvived && !convertedToWolf) {
     reportEvents.push('A noite foi silenciosa: ninguém morreu.');
   }
 
@@ -707,6 +1198,8 @@ export function resolveNightToDawn(state: GameState): GameState {
     deadPlayerIds: deathResult.deadIds,
     savedFromAttack,
     elderSurvived,
+    convertedToWolf,
+    spyCaught,
     events: reportEvents,
   };
 
@@ -714,6 +1207,9 @@ export function resolveNightToDawn(state: GameState): GameState {
     ...state,
     players: nextPlayers,
     currentNightStep: null,
+    passTurnQueue: [],
+    passTurnIndex: 0,
+    currentPassTurn: null,
     lastGuardianTargetId: nightChoices.guardianTargetId ?? null,
     alphaInfectionUsed,
     dawnReport,

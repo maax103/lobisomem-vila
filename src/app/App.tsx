@@ -3,6 +3,7 @@ import type {
   GameMode,
   GameState,
   NightStepSubmission,
+  PassNightTurnSubmission,
   PlayerAvatar,
   PlayerInput,
   PresetId,
@@ -19,6 +20,7 @@ import {
   submitDayVote,
   submitHunterShot,
   submitNightStep,
+  submitPassNightTurn,
 } from '../domain/impl/engine';
 import { adaptPresetToPlayerCount, getPresetById } from '../domain/impl/presets';
 import { getRoleDefinition } from '../domain/impl/roles';
@@ -33,6 +35,7 @@ import {
   buildNightIntroSpeech,
   buildNightSleepSpeech,
   buildNightStepSpeech,
+  buildPassTurnSpeech,
   buildVictorySpeech,
   buildVoteEliminationSpeech,
 } from '../narration/impl/scriptBuilder';
@@ -131,7 +134,7 @@ export function App() {
   const [deck, setDeck] = useState<RoleDeck>(() =>
     adaptPresetToPlayerCount('classico_10', initialData.players.length),
   );
-  const [mode, setMode] = useState<GameMode>('mesa_guiada');
+  const [mode, setMode] = useState<GameMode>('passar_celular');
   const [debateSeconds, setDebateSeconds] = useState<number>(300);
 
   const [matchState, setMatchState] = useState<GameState | null>(null);
@@ -383,6 +386,9 @@ export function App() {
           victimNames,
           savedFromAttack: nextState.dawnReport.savedFromAttack,
           elderSurvived: nextState.dawnReport.elderSurvived,
+          mode: nextState.config.mode,
+          convertedToWolf: nextState.dawnReport.convertedToWolf,
+          spyCaught: nextState.dawnReport.spyCaught,
         }),
         { sfxBefore: 'dawn_chime' },
       );
@@ -393,10 +399,33 @@ export function App() {
     }
   }
 
+  function announcePassNightTurn(nextState: GameState, isFirstTurn: boolean) {
+    if (nextState.phase === 'night_step' && nextState.currentPassTurn) {
+      const currentPlayer = nextState.players.find(
+        (p) => p.id === nextState.currentPassTurn?.playerId,
+      );
+      const nextPlayerId = nextState.passTurnQueue[nextState.passTurnIndex + 1];
+      const nextPlayer = nextPlayerId
+        ? nextState.players.find((p) => p.id === nextPlayerId)
+        : undefined;
+      void narrator.speak(
+        buildPassTurnSpeech(currentPlayer?.name ?? 'próximo jogador', isFirstTurn),
+        {
+          prefetchNextText: nextPlayer ? buildPassTurnSpeech(nextPlayer.name, false) : undefined,
+        },
+      );
+      return;
+    }
+
+    announceNightStep(nextState);
+  }
+
   function handleTransitionToNightIntro(nextState: GameState) {
     setMatchState(nextState);
     if (nextState.phase === 'night_intro') {
-      void narrator.speak(buildNightIntroSpeech(nextState.round), { sfxBefore: 'night_howl' });
+      void narrator.speak(buildNightIntroSpeech(nextState.round, nextState.config.mode), {
+        sfxBefore: 'night_howl',
+      });
     }
   }
 
@@ -404,6 +433,10 @@ export function App() {
     if (!matchState) return;
     const nextState = startNight(matchState);
     setMatchState(nextState);
+    if (nextState.config.mode === 'passar_celular') {
+      announcePassNightTurn(nextState, true);
+      return;
+    }
     announceNightStep(nextState);
   }
 
@@ -424,6 +457,13 @@ export function App() {
     }
 
     announceNightStep(nextState);
+  }
+
+  function handleSubmitPassNightTurn(submission: PassNightTurnSubmission) {
+    if (!matchState) return;
+    const nextState = submitPassNightTurn(matchState, submission);
+    setMatchState(nextState);
+    announcePassNightTurn(nextState, false);
   }
 
   function handleStartDebate() {
@@ -464,9 +504,12 @@ export function App() {
       return;
     }
 
-    void narrator.speak(`${voteSpeech} ${buildNightIntroSpeech(nextState.round)}`, {
-      sfxBefore: target ? 'elimination' : 'night_howl',
-    });
+    void narrator.speak(
+      `${voteSpeech} ${buildNightIntroSpeech(nextState.round, nextState.config.mode)}`,
+      {
+        sfxBefore: target ? 'elimination' : 'night_howl',
+      },
+    );
   }
 
   function handleSubmitHunterShot(targetId: string) {
@@ -481,7 +524,7 @@ export function App() {
       announceNightStep(nextState);
     } else if (nextState.phase === 'night_intro') {
       void narrator.speak(
-        `O último tiro do Caçador atingiu ${target?.name ?? 'um sobrevivente'}. ${buildNightIntroSpeech(nextState.round)}`,
+        `O último tiro do Caçador atingiu ${target?.name ?? 'um sobrevivente'}. ${buildNightIntroSpeech(nextState.round, nextState.config.mode)}`,
         { sfxBefore: 'elimination' },
       );
     }
@@ -557,7 +600,9 @@ export function App() {
         {matchState?.phase === 'role_reveal' && (
           <RoleRevealScreen
             state={matchState}
-            onConfirmPlayerRevealed={() => handleTransitionToNightIntro(markRoleRevealed(matchState))}
+            onConfirmPlayerRevealed={(opts) =>
+              handleTransitionToNightIntro(markRoleRevealed(matchState, opts))
+            }
             onModeratorSkipToNight={() =>
               handleTransitionToNightIntro(revealAllRolesForModerator(matchState))
             }
@@ -574,6 +619,7 @@ export function App() {
             narration={narrationState}
             onStartNight={handleStartNightSteps}
             onSubmitNightStep={handleSubmitNightStep}
+            onSubmitPassNightTurn={handleSubmitPassNightTurn}
             onRepeatNarration={() => void narrator.repeatLast()}
             onToggleMute={() => narrator.setMuted(!narrationState.muted)}
             onCycleRate={handleCycleRate}

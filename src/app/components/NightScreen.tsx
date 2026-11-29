@@ -1,8 +1,15 @@
 import { useState } from 'react';
-import { Check, Eye, Moon, Shield, Sparkles } from 'lucide-react';
-import type { GameState, NightStepState, NightStepSubmission, PlayerState } from '../../domain/api';
-import { getAlivePlayers } from '../../domain/impl/engine';
-import { isPackWolfRole } from '../../domain/impl/roles';
+import { Check, Eye, Heart, Moon, Shield, Smartphone, Sparkles } from 'lucide-react';
+import type {
+  GameState,
+  NightStepState,
+  NightStepSubmission,
+  PassNightTurnState,
+  PassNightTurnSubmission,
+  PlayerState,
+} from '../../domain/api';
+import { getAlivePlayers, rollGirlSpyClue } from '../../domain/impl/engine';
+import { getRoleDefinition, isPackWolfRole } from '../../domain/impl/roles';
 import type { NarrationPlaybackState } from '../../narration/api';
 import { NarratorBar } from './NarratorBar';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
@@ -12,6 +19,7 @@ interface NightScreenProps {
   narration: NarrationPlaybackState;
   onStartNight: () => void;
   onSubmitNightStep: (submission: NightStepSubmission) => void;
+  onSubmitPassNightTurn: (submission: PassNightTurnSubmission) => void;
   onRepeatNarration: () => void;
   onToggleMute: () => void;
   onCycleRate: () => void;
@@ -19,6 +27,19 @@ interface NightScreenProps {
 
 function isWolfPlayer(p: PlayerState): boolean {
   return isPackWolfRole(p.currentRole) || p.wolfInfected;
+}
+
+function toggleTargetSelection(prev: string[], playerId: string, maxSelect: number): string[] {
+  if (prev.includes(playerId)) {
+    return prev.filter((id) => id !== playerId);
+  }
+  if (maxSelect === 1) {
+    return [playerId];
+  }
+  if (prev.length >= maxSelect) {
+    return [...prev.slice(1), playerId];
+  }
+  return [...prev, playerId];
 }
 
 interface NightStepContentProps {
@@ -45,18 +66,7 @@ function NightStepContent({
   const isGuidedPrivacyLocked = state.config.mode === 'mesa_guiada' && !stepUnlocked;
 
   function toggleTarget(playerId: string, maxSelect: number) {
-    setSelectedTargets((prev) => {
-      if (prev.includes(playerId)) {
-        return prev.filter((id) => id !== playerId);
-      }
-      if (maxSelect === 1) {
-        return [playerId];
-      }
-      if (prev.length >= maxSelect) {
-        return [...prev.slice(1), playerId];
-      }
-      return [...prev, playerId];
-    });
+    setSelectedTargets((prev) => toggleTargetSelection(prev, playerId, maxSelect));
   }
 
   const activeWolves = alivePlayers.filter(isWolfPlayer);
@@ -382,16 +392,503 @@ function NightStepContent({
   );
 }
 
+interface PassNightTurnContentProps {
+  state: GameState;
+  turn: PassNightTurnState;
+  alivePlayers: PlayerState[];
+  onSubmitPassNightTurn: (submission: PassNightTurnSubmission) => void;
+}
+
+function PassNightTurnContent({
+  state,
+  turn,
+  alivePlayers,
+  onSubmitPassNightTurn,
+}: PassNightTurnContentProps) {
+  const [turnUnlocked, setTurnUnlocked] = useState(false);
+  const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
+  const [alphaInfect, setAlphaInfect] = useState(false);
+  const [witchHeal, setWitchHeal] = useState(false);
+  const [witchPoisonId, setWitchPoisonId] = useState<string | null>(null);
+  const [seerCheckedId, setSeerCheckedId] = useState<string | null>(null);
+  const [spyResult, setSpyResult] = useState<{ suspectIds: string[]; caught: boolean } | null>(null);
+  const [decoyTargetId, setDecoyTargetId] = useState<string | null>(null);
+
+  const player = state.players.find((p) => p.id === turn.playerId);
+  const role = getRoleDefinition(turn.roleId);
+  const isLastTurn = state.passTurnIndex + 1 >= state.passTurnQueue.length;
+
+  if (!player) return null;
+
+  if (!turnUnlocked) {
+    return (
+      <div className="my-6 flex flex-1 flex-col items-center justify-center">
+        <div className="w-full rounded-3xl border border-slate-800 bg-[#0D121F] p-6 text-center space-y-4">
+          <div className="flex flex-col items-center">
+            <PlayerAvatarBadge avatar={player.avatar} name={player.name} size="xl" />
+            <p className="mt-3 text-xs font-bold uppercase tracking-widest text-amber-300">
+              Passe o celular para
+            </p>
+            <h2
+              className="mt-1 text-2xl font-black text-white"
+              data-testid="pass-turn-player-name"
+            >
+              {player.name}
+            </h2>
+          </div>
+
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Todos podem continuar de olhos abertos na roda; apenas {player.name} deve olhar para a tela agora.
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setTurnUnlocked(true)}
+            data-testid="unlock-pass-turn-btn"
+            className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
+          >
+            <Eye className="h-4 w-4 shrink-0" />
+            Sou {player.name} — Ver meu comando
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const attackedPlayer = turn.knownWolfAttackTargetId
+    ? state.players.find((p) => p.id === turn.knownWolfAttackTargetId)
+    : undefined;
+  const loverPartner = turn.loverPartnerId
+    ? state.players.find((p) => p.id === turn.loverPartnerId)
+    : undefined;
+  const allyPlayers = (turn.knownAllyIds ?? [])
+    .map((id) => state.players.find((p) => p.id === id))
+    .filter((p): p is PlayerState => Boolean(p));
+
+  const showsTargetGrid =
+    turn.actionKind === 'lobisomem' ||
+    turn.actionKind === 'cupido' ||
+    turn.actionKind === 'guardiao' ||
+    turn.actionKind === 'vidente' ||
+    (turn.actionKind === 'lider_culto' && turn.requiresTargetCount > 0);
+
+  const isPassiveStyle =
+    turn.actionKind === 'passivo' ||
+    turn.actionKind === 'macom' ||
+    turn.actionKind === 'lacaio';
+
+  const confirmDisabled =
+    turn.requiresTargetCount > 0 && selectedTargets.length !== turn.requiresTargetCount;
+
+  function handleConfirm() {
+    if (confirmDisabled) return;
+
+    if (turn.actionKind === 'bruxa') {
+      onSubmitPassNightTurn({
+        witchHeal,
+        witchPoisonTargetId: witchPoisonId,
+      });
+      return;
+    }
+
+    if (turn.actionKind === 'menininha') {
+      onSubmitPassNightTurn({
+        girlSpied: Boolean(spyResult),
+        girlCaught: spyResult?.caught ?? false,
+      });
+      return;
+    }
+
+    if (isPassiveStyle) {
+      onSubmitPassNightTurn({ decoyTargetId });
+      return;
+    }
+
+    onSubmitPassNightTurn({
+      targetIds: selectedTargets,
+      alphaInfect: turn.actionKind === 'lobisomem' ? alphaInfect : undefined,
+    });
+  }
+
+  return (
+    <>
+      <div className="my-4 flex-1 space-y-4">
+        {/* Cabeçalho secreto do papel e instrução */}
+        <div className="rounded-2xl border border-slate-800 bg-[#0D121F] p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200"
+              data-testid="pass-turn-role-title"
+            >
+              {role.emoji} {role.name}
+            </span>
+            <span
+              className="text-[11px] font-semibold text-slate-400"
+              data-testid="pass-turn-action-kind"
+              data-action={turn.actionKind}
+            >
+              {turn.title}
+            </span>
+          </div>
+          <p className="text-xs text-slate-200 leading-relaxed">{turn.subtitle}</p>
+        </div>
+
+        {/* Avisos privados (conversão, promoção da aprendiz, escudo do ancião) */}
+        {turn.privateNotices && turn.privateNotices.length > 0 && (
+          <div className="space-y-2">
+            {turn.privateNotices.map((notice) => (
+              <div
+                key={notice}
+                className="rounded-2xl border border-amber-400/50 bg-amber-950/35 px-4 py-3 text-xs font-semibold text-amber-100 leading-relaxed"
+              >
+                {notice}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Par de Amante */}
+        {loverPartner && (
+          <div className="flex items-center gap-2.5 rounded-2xl border border-pink-400/40 bg-pink-950/25 px-4 py-3 text-xs text-pink-100">
+            <Heart className="h-4 w-4 shrink-0 text-pink-300" />
+            <span>
+              Seu par como Amante nesta partida é <strong>{loverPartner.name}</strong>. Se um cair, o outro cai junto.
+            </span>
+          </div>
+        )}
+
+        {/* Aliados conhecidos (Lobos, Maçons, Lacaio) */}
+        {allyPlayers.length > 0 && (
+          <div className="rounded-2xl border border-slate-800 bg-[#0D121F] p-4 space-y-2.5">
+            <p className="text-xs font-bold text-amber-300">
+              {turn.roleId === 'macom'
+                ? allyPlayers.length >= 2
+                  ? 'Maçons inocentes na roda:'
+                  : 'Você é o único Maçom vivo.'
+                : turn.roleId === 'lacaio'
+                  ? 'Lobisomens que você ajuda em segredo:'
+                  : 'Integrantes da Alcateia:'}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {allyPlayers.map((ally) => (
+                <div
+                  key={ally.id}
+                  className="flex items-center gap-2 rounded-xl border border-slate-700 bg-[#080B13] p-2"
+                >
+                  <PlayerAvatarBadge avatar={ally.avatar} name={ally.name} size="xs" />
+                  <span className="text-xs font-bold text-white truncate">{ally.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Votos parciais da alcateia */}
+        {turn.actionKind === 'lobisomem' && turn.packVotesSoFar && turn.packVotesSoFar.length > 0 && (
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-950/25 p-3.5 space-y-1.5">
+            <p className="text-xs font-bold text-rose-200">Votos já registrados na Alcateia:</p>
+            {turn.packVotesSoFar.map((vote) => (
+              <p key={vote.wolfId} className="text-xs text-rose-100">
+                • <strong>{vote.wolfName}</strong> apontou para <strong>{vote.targetName}</strong>
+              </p>
+            ))}
+          </div>
+        )}
+
+        {/* Alvo obrigatório (Lobo, Guardião, Vidente, Cupido, Culto) */}
+        {showsTargetGrid && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              {alivePlayers.map((p) => {
+                const isGuardianBlocked =
+                  turn.actionKind === 'guardiao' && state.lastGuardianTargetId === p.id;
+                const isCultMember = turn.actionKind === 'lider_culto' && p.inCult;
+                const isWolfAlly = turn.actionKind === 'lobisomem' && isWolfPlayer(p);
+                const disabled =
+                  isGuardianBlocked ||
+                  isCultMember ||
+                  (turn.actionKind === 'vidente' && Boolean(seerCheckedId));
+                const isSelected = selectedTargets.includes(p.id);
+
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() =>
+                      setSelectedTargets((prev) =>
+                        toggleTargetSelection(prev, p.id, turn.requiresTargetCount),
+                      )
+                    }
+                    data-testid={`night-target-${p.id}`}
+                    className={`flex items-center gap-2.5 rounded-2xl border p-3 text-left transition ${
+                      isSelected
+                        ? 'border-amber-400 bg-amber-400/15'
+                        : disabled
+                          ? 'border-slate-800/50 bg-[#080B13]/40 opacity-45'
+                          : 'border-slate-800 bg-[#0D121F] hover:border-slate-600'
+                    }`}
+                  >
+                    <PlayerAvatarBadge
+                      avatar={p.avatar}
+                      name={p.name}
+                      size="sm"
+                      selected={isSelected}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">{p.name}</p>
+                      {isGuardianBlocked && (
+                        <p className="text-[10px] text-amber-300 flex items-center gap-1">
+                          <Shield className="h-3 w-3" /> Ontem
+                        </p>
+                      )}
+                      {isCultMember && <p className="text-[10px] text-teal-300">Já no culto</p>}
+                      {isWolfAlly && <p className="text-[10px] text-rose-300">🐺 Alcateia</p>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {turn.actionKind === 'lobisomem' && turn.canAlphaInfect && (
+              <label className="flex items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/25 px-4 py-3 text-xs text-rose-100">
+                <span>🩸 Usar Infecção Única do Alfa (transforma vítima em Lobisomem)</span>
+                <input
+                  type="checkbox"
+                  checked={alphaInfect}
+                  onChange={(e) => setAlphaInfect(e.target.checked)}
+                  data-testid="alpha-infect-toggle"
+                  className="h-4 w-4 shrink-0 accent-rose-500"
+                />
+              </label>
+            )}
+
+            {turn.actionKind === 'vidente' && seerCheckedId && (
+              <div
+                className="rounded-2xl border border-sky-400/50 bg-sky-950/40 p-4 text-center"
+                data-testid="seer-vision-card"
+              >
+                {(() => {
+                  const target = state.players.find((pl) => pl.id === seerCheckedId);
+                  const isWolf = target ? isWolfPlayer(target) : false;
+                  return (
+                    <>
+                      <Sparkles className="mx-auto h-6 w-6 text-sky-300" />
+                      <p className="mt-1 text-xs text-sky-200">
+                        Visão sobre <strong>{target?.name}</strong>:
+                      </p>
+                      <p className="mt-1 text-lg font-black text-white">
+                        {isWolf ? '🐺 É Lobisomem (Alcateia)!' : '🏡 Inocente à visão'}
+                      </p>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Ação da Bruxa */}
+        {turn.actionKind === 'bruxa' && (
+          <div className="space-y-3">
+            {!state.witchHealUsed && (
+              <div className="rounded-2xl border border-purple-500/40 bg-purple-950/25 p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-purple-200">Poção de Cura (1 uso)</span>
+                  <span className="text-xs text-slate-300">
+                    {turn.wolvesStillPending
+                      ? 'Lobos ainda vão jogar nesta noite'
+                      : `Vítima: ${attackedPlayer?.name ?? 'Nenhuma'}`}
+                  </span>
+                </div>
+                {(turn.wolvesStillPending || attackedPlayer) && (
+                  <button
+                    type="button"
+                    onClick={() => setWitchHeal((v) => !v)}
+                    data-testid="witch-heal-btn"
+                    className={`w-full min-h-11 rounded-xl border px-3 text-xs font-bold transition ${
+                      witchHeal
+                        ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                        : 'border-slate-700 bg-[#080B13] text-slate-200'
+                    }`}
+                  >
+                    {witchHeal
+                      ? '✓ Cura ativada para esta noite'
+                      : turn.wolvesStillPending
+                        ? 'Ativar Cura preventiva (protege a vítima da alcateia hoje)'
+                        : `Salvar ${attackedPlayer?.name}`}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!state.witchPoisonUsed && (
+              <div className="rounded-2xl border border-slate-800 bg-[#0D121F] p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-purple-200">
+                    Poção de Veneno opcional (1 uso)
+                  </span>
+                  {witchPoisonId && (
+                    <button
+                      type="button"
+                      onClick={() => setWitchPoisonId(null)}
+                      className="text-[11px] text-slate-400 underline"
+                    >
+                      Limpar veneno
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {alivePlayers.map((p) => {
+                    const picked = witchPoisonId === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setWitchPoisonId(picked ? null : p.id)}
+                        data-testid={`witch-poison-${p.id}`}
+                        className={`flex items-center gap-2 rounded-xl border p-2 text-left transition ${
+                          picked
+                            ? 'border-purple-400 bg-purple-500/20'
+                            : 'border-slate-800 bg-[#080B13]'
+                        }`}
+                      >
+                        <PlayerAvatarBadge avatar={p.avatar} name={p.name} size="xs" selected={picked} />
+                        <span className="text-xs font-semibold text-white truncate">{p.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Ação da Menininha */}
+        {turn.actionKind === 'menininha' && (
+          <div className="rounded-2xl border border-pink-500/35 bg-[#0D121F] p-4 space-y-3">
+            {!spyResult ? (
+              <>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Ao espiar nas sombras, você vê 2 nomes suspeitos (1 lobo real e 1 inocente), mas corre risco de ser flagrada e eliminada ao amanhecer.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSpyResult(rollGirlSpyClue(state, turn.playerId))}
+                  data-testid="girl-spy-btn"
+                  className="w-full min-h-12 rounded-xl border border-pink-400/50 bg-pink-500/15 px-4 text-xs font-extrabold text-pink-200 hover:bg-pink-500/25"
+                >
+                  👀 Espiar nas sombras (arriscado)
+                </button>
+              </>
+            ) : (
+              <div className="space-y-2.5" data-testid="girl-spy-result">
+                <p className="text-xs font-bold text-pink-200">
+                  {spyResult.caught
+                    ? '😱 Você foi flagrada espiando a alcateia!'
+                    : '🤫 Você espiou sem ser notada!'}
+                </p>
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  Entre{' '}
+                  <strong>
+                    {spyResult.suspectIds
+                      .map((id) => state.players.find((pl) => pl.id === id)?.name)
+                      .filter(Boolean)
+                      .join(' e ')}
+                  </strong>
+                  , um rastro suspeito aponta para a alcateia.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Disfarce opcional para papéis sem ação noturna obrigatória */}
+        {isPassiveStyle && (
+          <div className="rounded-2xl border border-slate-800 bg-[#0D121F] p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-200">
+                Palpite secreto (disfarce opcional)
+              </span>
+              {decoyTargetId && (
+                <button
+                  type="button"
+                  onClick={() => setDecoyTargetId(null)}
+                  className="text-[11px] text-slate-400 underline"
+                >
+                  Limpar
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Não altera o resultado da noite — serve apenas para você tocar na tela como quem tem poder.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {alivePlayers.map((p) => {
+                const picked = decoyTargetId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setDecoyTargetId(picked ? null : p.id)}
+                    data-testid={`decoy-target-${p.id}`}
+                    className={`flex items-center gap-2 rounded-xl border p-2 text-left transition ${
+                      picked
+                        ? 'border-amber-400/70 bg-amber-400/10'
+                        : 'border-slate-800 bg-[#080B13]'
+                    }`}
+                  >
+                    <PlayerAvatarBadge avatar={p.avatar} name={p.name} size="xs" selected={picked} />
+                    <span className="text-xs font-semibold text-white truncate">{p.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="pt-2">
+        {turn.actionKind === 'vidente' && !seerCheckedId ? (
+          <button
+            type="button"
+            disabled={selectedTargets.length !== 1}
+            onClick={() => setSeerCheckedId(selectedTargets[0] ?? null)}
+            data-testid="seer-reveal-btn"
+            className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-sky-400 px-4 text-sm font-extrabold text-slate-950 disabled:opacity-40"
+          >
+            <Sparkles className="h-4 w-4" />
+            Revelar Visão da Vidente
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={confirmDisabled}
+            onClick={handleConfirm}
+            data-testid="confirm-pass-turn-btn"
+            className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 py-3.5 text-sm font-extrabold text-slate-950 disabled:opacity-40"
+          >
+            <Check className="h-4 w-4" />
+            {isLastTurn ? 'Confirmar e revelar o amanhecer' : 'Confirmar e passar o celular'}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
 export function NightScreen({
   state,
   narration,
   onStartNight,
   onSubmitNightStep,
+  onSubmitPassNightTurn,
   onRepeatNarration,
   onToggleMute,
   onCycleRate,
 }: NightScreenProps) {
   const alivePlayers = getAlivePlayers(state);
+  const isPassPhoneMode = state.config.mode === 'passar_celular';
 
   if (state.phase === 'night_intro') {
     return (
@@ -405,15 +902,36 @@ export function NightScreen({
 
         <div className="my-6 flex flex-1 flex-col items-center justify-center text-center">
           <div className="flex h-24 w-24 items-center justify-center rounded-full border border-indigo-400/30 bg-indigo-950/40 shadow-[0_0_50px_rgba(99,102,241,0.2)]">
-            <Moon className="h-12 w-12 text-amber-300" />
+            {isPassPhoneMode ? (
+              <Smartphone className="h-11 w-11 text-amber-300" />
+            ) : (
+              <Moon className="h-12 w-12 text-amber-300" />
+            )}
           </div>
           <p className="mt-5 text-xs font-bold uppercase tracking-widest text-indigo-300">
             Rodada {state.round}
           </p>
-          <h1 className="mt-1 text-3xl font-black text-white">A Vila Dorme</h1>
+          <h1 className="mt-1 text-3xl font-black text-white">
+            {isPassPhoneMode ? `Noite ${state.round} na Vila` : 'A Vila Dorme'}
+          </h1>
           <p className="mt-3 max-w-xs text-sm text-slate-400 leading-relaxed">
-            Peça para todos fecharem os olhos e colocarem as mãos sobre os joelhos ou mesa antes de iniciar as chamadas.
+            {isPassPhoneMode
+              ? 'Olhos abertos! Passem 1 celular na ordem da roda. Cada jogador faz seu comando em segredo e, no amanhecer, o narrador de IA explica o que aconteceu.'
+              : 'Peça para todos fecharem os olhos e colocarem as mãos sobre os joelhos ou mesa antes de iniciar as chamadas.'}
           </p>
+
+          {isPassPhoneMode && (
+            <div className="mt-5 flex max-w-sm flex-wrap justify-center gap-1.5">
+              {alivePlayers.map((p, idx) => (
+                <span
+                  key={p.id}
+                  className="rounded-full border border-slate-700 bg-[#0D121F] px-2.5 py-1 text-[11px] font-semibold text-slate-200 tabular-nums"
+                >
+                  {idx + 1}. {p.name}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         <button
@@ -422,8 +940,43 @@ export function NightScreen({
           data-testid="begin-night-steps-btn"
           className="w-full min-h-14 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
         >
-          Iniciar Noite {state.round}
+          {isPassPhoneMode
+            ? `Iniciar Turnos da Noite ${state.round}`
+            : `Iniciar Noite ${state.round}`}
         </button>
+      </div>
+    );
+  }
+
+  if (isPassPhoneMode) {
+    const currentTurn = state.currentPassTurn;
+    if (!currentTurn) return null;
+
+    return (
+      <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="space-y-3">
+          <NarratorBar
+            narration={narration}
+            onRepeat={onRepeatNarration}
+            onToggleMute={onToggleMute}
+            onCycleRate={onCycleRate}
+          />
+
+          <div className="flex items-center justify-between px-1 text-xs text-slate-400 tabular-nums">
+            <span>Noite {state.round}</span>
+            <span>
+              Jogador {state.passTurnIndex + 1} de {state.passTurnQueue.length}
+            </span>
+          </div>
+        </div>
+
+        <PassNightTurnContent
+          key={`${state.round}-${state.passTurnIndex}-${currentTurn.playerId}`}
+          state={state}
+          turn={currentTurn}
+          alivePlayers={alivePlayers}
+          onSubmitPassNightTurn={onSubmitPassNightTurn}
+        />
       </div>
     );
   }

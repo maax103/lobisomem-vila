@@ -36,6 +36,8 @@ export interface NarrationPlaybackState {
   download: TtsDownloadState;
 }
 
+export type NarrationMode = 'passar_celular' | 'mesa_guiada' | 'moderador';
+
 export interface NightCueInput {
   step:
     | 'cupido'
@@ -56,6 +58,9 @@ export interface DawnNarrationInput {
   victimNames: string[];
   savedFromAttack: boolean;
   elderSurvived: boolean;
+  mode?: NarrationMode;
+  convertedToWolf?: boolean;
+  spyCaught?: boolean;
 }
 
 export interface VoteNarrationInput {

@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState, PlayerInput, RoleDeck, RoleId } from '../../src/domain/api';
+import type { GameMode, GameState, PlayerInput, RoleDeck, RoleId } from '../../src/domain/api';
 import {
   createMatch,
   getAlivePlayers,
   markRoleRevealed,
   revealAllRolesForModerator,
+  rollGirlSpyClue,
   startDebate,
   startNight,
   startVoting,
   submitDayVote,
   submitHunterShot,
   submitNightStep,
+  submitPassNightTurn,
 } from '../../src/domain/impl/engine';
 
 function makePlayers(count: number): PlayerInput[] {
@@ -21,8 +23,8 @@ function makePlayers(count: number): PlayerInput[] {
   }));
 }
 
-/** Cria partida com papéis posicionados exatamente na ordem fornecida (rng=0 mantém ordem reversa previsível, ou mapeamos direto no estado). */
-function createDeterministicState(roles: RoleId[]): GameState {
+/** Cria partida com papéis posicionados exatamente na ordem fornecida. */
+function createDeterministicState(roles: RoleId[], mode: GameMode = 'moderador'): GameState {
   const players = makePlayers(roles.length);
   const deck: RoleDeck = {};
   for (const r of roles) {
@@ -31,7 +33,7 @@ function createDeterministicState(roles: RoleId[]): GameState {
   const base = createMatch({
     players,
     deck,
-    config: { mode: 'moderador', presetId: 'personalizado', debateSeconds: 180 },
+    config: { mode, presetId: 'personalizado', debateSeconds: 180 },
   });
   return {
     ...base,
@@ -246,5 +248,117 @@ describe('Motor de regras do Lobisomem (18 papéis)', () => {
     expect(soloState.phase).toBe('game_over');
     expect(soloState.winner?.winner).toBe('vila');
     expect(getAlivePlayers(soloState)).toHaveLength(2);
+  });
+
+  it('no modo passar_celular percorre os vivos em ordem, desempata voto pelo Alfa e avisa convertido/aprendiz', () => {
+    let state = createDeterministicState(
+      ['cupido', 'lobisomem', 'aldeao', 'lobisomem_alfa', 'vidente_aprendiz', 'aldeao', 'aldeao', 'aldeao'],
+      'passar_celular',
+    );
+
+    // Cupido escolhe p3 e p5 durante o reveal e o restante confirma
+    state = markRoleRevealed(state, { cupidPair: ['p3', 'p5'] });
+    for (let i = 1; i < 8; i++) {
+      state = markRoleRevealed(state);
+    }
+    expect(state.phase).toBe('night_intro');
+
+    // Inicia Noite 1: passa em ordem exata dos 8 jogadores
+    state = startNight(state);
+    expect(state.passTurnQueue).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8']);
+
+    // p1 (Cupido): já ligou amantes no reveal, cai no turno passivo sem erro
+    expect(state.currentPassTurn?.playerId).toBe('p1');
+    expect(state.currentPassTurn?.actionKind).toBe('passivo');
+    state = submitPassNightTurn(state, { decoyTargetId: 'p2' });
+
+    // p2 (Lobisomem): vota em p6
+    expect(state.currentPassTurn?.playerId).toBe('p2');
+    expect(state.currentPassTurn?.actionKind).toBe('lobisomem');
+    state = submitPassNightTurn(state, { targetIds: ['p6'] });
+
+    // p3 (Aldeão amante): já vê seu par p5!
+    expect(state.currentPassTurn?.playerId).toBe('p3');
+    expect(state.currentPassTurn?.loverPartnerId).toBe('p5');
+    state = submitPassNightTurn(state, {});
+
+    // p4 (Lobisomem Alfa): vê voto parcial de p2, vota em p3 (empate 1x1 -> Alfa desempata para p3) e usa infecção!
+    expect(state.currentPassTurn?.packVotesSoFar).toHaveLength(1);
+    expect(state.currentPassTurn?.packVotesSoFar?.[0]?.targetId).toBe('p6');
+    expect(state.currentPassTurn?.canAlphaInfect).toBe(true);
+    state = submitPassNightTurn(state, { targetIds: ['p3'], alphaInfect: true });
+
+    // p5 (Vidente Aprendiz amante) e p6..p8 (Aldeões)
+    expect(state.currentPassTurn?.loverPartnerId).toBe('p3');
+    state = submitPassNightTurn(state, {});
+    state = submitPassNightTurn(state, {});
+    state = submitPassNightTurn(state, {});
+    state = submitPassNightTurn(state, {});
+
+    // Amanhecer: p3 foi convertido em Lobisomem (ninguém morreu), report sinaliza conversão
+    expect(state.phase).toBe('dawn_report');
+    expect(state.dawnReport?.deadPlayerIds).toEqual([]);
+    expect(state.dawnReport?.convertedToWolf).toBe(true);
+    expect(state.players.find((p) => p.id === 'p3')?.currentRole).toBe('lobisomem');
+
+    // Dia -> Noite 2: p3 recebe aviso privado de conversão apenas na 1ª noite convertido
+    state = startDebate(state);
+    state = startVoting(state);
+    state = submitDayVote(state, null);
+    state = startNight(state);
+    state = submitPassNightTurn(state, {}); // p1
+    state = submitPassNightTurn(state, { targetIds: ['p6'] }); // p2
+
+    expect(state.currentPassTurn?.playerId).toBe('p3');
+    expect(state.currentPassTurn?.actionKind).toBe('lobisomem');
+    expect(state.currentPassTurn?.privateNotices?.some((n) => n.includes('Alcateia'))).toBe(true);
+  });
+
+  it('no modo passar_celular permite Bruxa antes dos lobos com cura preventiva e depois com vítima visível, além de espiã Menininha', () => {
+    // 1. Bruxa sentada ANTES dos lobos
+    let stateBefore = createDeterministicState(
+      ['bruxa', 'lobisomem', 'aldeao', 'aldeao'],
+      'passar_celular',
+    );
+    stateBefore = revealAllRolesForModerator(stateBefore);
+    stateBefore = startNight(stateBefore);
+
+    expect(stateBefore.currentPassTurn?.playerId).toBe('p1');
+    expect(stateBefore.currentPassTurn?.wolvesStillPending).toBe(true);
+    expect(stateBefore.currentPassTurn?.knownWolfAttackTargetId).toBeNull();
+    // Usa Cura preventiva antes do voto dos lobos
+    stateBefore = submitPassNightTurn(stateBefore, { witchHeal: true });
+    stateBefore = submitPassNightTurn(stateBefore, { targetIds: ['p3'] });
+    stateBefore = submitPassNightTurn(stateBefore, {});
+    stateBefore = submitPassNightTurn(stateBefore, {});
+
+    expect(stateBefore.phase).toBe('dawn_report');
+    expect(stateBefore.dawnReport?.savedFromAttack).toBe(true);
+    expect(stateBefore.dawnReport?.deadPlayerIds).toEqual([]);
+
+    // 2. Bruxa sentada DEPOIS dos lobos + Menininha flagrada espiando
+    let stateAfter = createDeterministicState(
+      ['lobisomem', 'menininha', 'bruxa', 'aldeao'],
+      'passar_celular',
+    );
+    stateAfter = revealAllRolesForModerator(stateAfter);
+    stateAfter = startNight(stateAfter);
+
+    const clue = rollGirlSpyClue(stateAfter, 'p2', () => 0.1);
+    expect(clue.suspectIds).toHaveLength(2);
+    expect(clue.caught).toBe(true);
+
+    stateAfter = submitPassNightTurn(stateAfter, { targetIds: ['p4'] }); // lobo ataca p4
+    stateAfter = submitPassNightTurn(stateAfter, { girlSpied: true, girlCaught: true }); // menininha flagrada
+
+    expect(stateAfter.currentPassTurn?.playerId).toBe('p3');
+    expect(stateAfter.currentPassTurn?.wolvesStillPending).toBe(false);
+    expect(stateAfter.currentPassTurn?.knownWolfAttackTargetId).toBe('p4');
+    stateAfter = submitPassNightTurn(stateAfter, { witchHeal: true }); // salva p4
+    stateAfter = submitPassNightTurn(stateAfter, {}); // p4 passivo
+
+    expect(stateAfter.phase).toBe('dawn_report');
+    expect(stateAfter.dawnReport?.spyCaught).toBe(true);
+    expect(stateAfter.dawnReport?.deadPlayerIds).toEqual(['p2']);
   });
 });

@@ -8,6 +8,66 @@ describe('Fluxo completo da interface mobile-first', () => {
     window.localStorage.clear();
   });
 
+  it('exibe modo padrão passar o celular, mostra descrição completa das cartas e roda turno por jogador sem fechar os olhos', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Modo padrão na tela inicial deve ser Passar o Celular (Olhos Abertos)
+    expect(screen.getByTestId('active-mode-banner')).toHaveTextContent(
+      /Passar o Celular \(Olhos Abertos\)/i,
+    );
+
+    // Na aba Papéis, nenhum resumo pode usar truncamento com line-clamp ou truncate
+    await user.click(screen.getByRole('button', { name: /Papéis \(10\)/i }));
+    const summaries = screen.getAllByTestId(/^role-summary-/);
+    expect(summaries.length).toBe(18);
+    for (const summary of summaries) {
+      expect(summary.className).not.toContain('line-clamp-');
+      expect(summary.className).not.toContain('truncate');
+    }
+
+    // Inicia partida no modo padrão Passar o Celular
+    await user.click(screen.getByTestId('start-match-btn'));
+    expect(screen.getByText(/Distribuição Secreta/i)).toBeInTheDocument();
+
+    // Revela as 10 cartas
+    for (let i = 0; i < 10; i++) {
+      await user.click(screen.getByTestId('confirm-reveal-next-btn'));
+    }
+
+    expect(screen.getByText(/Noite 1 na Vila/i)).toBeInTheDocument();
+    await user.click(screen.getByTestId('begin-night-steps-btn'));
+
+    // Percorre todos os 10 turnos em ordem na roda até o amanhecer
+    let guard = 0;
+    while (screen.queryByText('Amanhecer na Vila') === null && guard < 15) {
+      guard++;
+      await user.click(screen.getByTestId('unlock-pass-turn-btn'));
+
+      const actionKind = screen.getByTestId('pass-turn-action-kind').getAttribute('data-action');
+      if (
+        actionKind === 'lobisomem' ||
+        actionKind === 'guardiao' ||
+        actionKind === 'lider_culto'
+      ) {
+        const targets = screen.getAllByTestId(/^night-target-/);
+        await user.click(targets[0]!);
+      } else if (actionKind === 'vidente') {
+        const targets = screen.getAllByTestId(/^night-target-/);
+        await user.click(targets[1]!);
+        await user.click(screen.getByTestId('seer-reveal-btn'));
+      }
+
+      await user.click(screen.getByTestId('confirm-pass-turn-btn'));
+    }
+
+    expect(screen.getByText('Amanhecer na Vila')).toBeInTheDocument();
+    await user.click(screen.getByTestId('open-debate-btn'));
+    await user.click(screen.getByTestId('go-to-vote-btn'));
+    await user.click(screen.getByTestId('skip-vote-btn'));
+    expect(screen.getByText(/Noite 2 na Vila/i)).toBeInTheDocument();
+  });
+
   it('inicia com 10 jogadores, permite trocar avatar e preset e joga uma noite e dia no modo moderador', async () => {
     const user = userEvent.setup();
     render(<App />);
