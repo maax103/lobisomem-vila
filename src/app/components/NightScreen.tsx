@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpDown, Check, Eye, Heart, Moon, Shield, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowUpDown, BookOpen, Check, Eye, Heart, Moon, Shield, Smartphone, Sparkles } from 'lucide-react';
 import type {
   GameState,
   NightStepState,
@@ -24,6 +24,7 @@ interface NightScreenProps {
   onSubmitPassNightTurn: (submission: PassNightTurnSubmission) => void;
   onCancelMatch?: () => void;
   onOpenReorderPlayers?: () => void;
+  onOpenMatchCatalog?: () => void;
   onRepeatNarration: () => void;
   onToggleMute: () => void;
   onCycleRate: () => void;
@@ -50,6 +51,59 @@ function toggleTargetSelection(prev: string[], playerId: string, maxSelect: numb
     return [...prev.slice(1), playerId];
   }
   return [...prev, playerId];
+}
+
+function SeerVisionCard({
+  target,
+  mode,
+}: {
+  target: PlayerState | undefined;
+  mode: 'exact' | 'aura';
+}) {
+  if (!target) return null;
+  if (mode === 'exact') {
+    const targetRole = getRoleDefinition(target.currentRole);
+    const factionLabel =
+      targetRole.faction === 'alcateia'
+        ? 'Alcateia'
+        : targetRole.faction === 'vila'
+          ? 'Aldeia'
+          : 'Papel Neutro';
+    return (
+      <div
+        className="rounded-2xl border border-sky-400/50 bg-sky-950/40 p-4 text-center space-y-1.5"
+        data-testid="seer-vision-card"
+      >
+        <Sparkles className="mx-auto h-6 w-6 text-sky-300" />
+        <p className="text-xs text-sky-200">
+          Visão exata sobre <strong>{target.name}</strong>:
+        </p>
+        <p className="text-lg font-black text-white" data-testid="seer-vision-role">
+          {targetRole.emoji} {targetRole.name}
+        </p>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+          {factionLabel}
+        </p>
+        <p className="text-xs text-slate-200 leading-relaxed">{targetRole.shortSummary}</p>
+      </div>
+    );
+  }
+
+  const isWolf = isWolfPlayer(target);
+  return (
+    <div
+      className="rounded-2xl border border-cyan-400/50 bg-cyan-950/40 p-4 text-center space-y-1"
+      data-testid="seer-vision-card"
+    >
+      <Sparkles className="mx-auto h-6 w-6 text-cyan-300" />
+      <p className="text-xs text-cyan-200">
+        Aura de <strong>{target.name}</strong>:
+      </p>
+      <p className="text-lg font-black text-white" data-testid="seer-vision-role">
+        {isWolf ? '🐺 É Lobisomem (Alcateia)!' : '🏡 Inocente à visão'}
+      </p>
+    </div>
+  );
 }
 
 interface NightStepContentProps {
@@ -265,6 +319,7 @@ function NightStepContent({
           currentStep.step === 'guardiao' ||
           currentStep.step === 'lobisomens' ||
           currentStep.step === 'vidente' ||
+          currentStep.step === 'vidente_aura' ||
           currentStep.step === 'lider_culto') && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
@@ -333,32 +388,21 @@ function NightStepContent({
               </div>
             )}
 
-            {currentStep.step === 'vidente' && seerCheckedId && (
-              <div className="rounded-2xl border border-sky-400/50 bg-sky-950/40 p-4 text-center">
-                {(() => {
-                  const target = state.players.find((pl) => pl.id === seerCheckedId);
-                  const isWolf = target ? isWolfPlayer(target) : false;
-                  return (
-                    <>
-                      <Sparkles className="mx-auto h-6 w-6 text-sky-300" />
-                      <p className="mt-1 text-xs text-sky-200">
-                        Visão sobre <strong>{target?.name}</strong>:
-                      </p>
-                      <p className="mt-1 text-lg font-black text-white">
-                        {isWolf ? '🐺 É Lobisomem (Alcateia)!' : '🏡 Inocente à visão'}
-                      </p>
-                    </>
-                  );
-                })()}
-              </div>
-            )}
+            {(currentStep.step === 'vidente' || currentStep.step === 'vidente_aura') &&
+              seerCheckedId && (
+                <SeerVisionCard
+                  target={state.players.find((pl) => pl.id === seerCheckedId)}
+                  mode={currentStep.step === 'vidente' ? 'exact' : 'aura'}
+                />
+              )}
           </div>
         )}
       </div>
 
       {currentStep.step !== 'lobisomem_alfa' && (
         <BottomActionBar>
-          {currentStep.step === 'vidente' && !seerCheckedId ? (
+          {(currentStep.step === 'vidente' || currentStep.step === 'vidente_aura') &&
+          !seerCheckedId ? (
             <button
               type="button"
               disabled={selectedTargets.length !== 1}
@@ -367,7 +411,7 @@ function NightStepContent({
               className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-sky-400 px-4 text-sm font-extrabold text-slate-950 disabled:opacity-40"
             >
               <Sparkles className="h-4 w-4" />
-              Revelar Visão da Vidente
+              {currentStep.step === 'vidente' ? 'Revelar Papel Exato' : 'Revelar Aura'}
             </button>
           ) : (
             <button
@@ -486,6 +530,7 @@ function PassNightTurnContent({
     turn.actionKind === 'cupido' ||
     turn.actionKind === 'guardiao' ||
     turn.actionKind === 'vidente' ||
+    turn.actionKind === 'vidente_aura' ||
     (turn.actionKind === 'lider_culto' && turn.requiresTargetCount > 0);
 
   const isPassiveStyle =
@@ -676,7 +721,8 @@ function PassNightTurnContent({
                 const disabled =
                   isGuardianBlocked ||
                   isCultMember ||
-                  (turn.actionKind === 'vidente' && Boolean(seerCheckedId));
+                  ((turn.actionKind === 'vidente' || turn.actionKind === 'vidente_aura') &&
+                    Boolean(seerCheckedId));
                 const isSelected = selectedTargets.includes(p.id);
 
                 return (
@@ -732,28 +778,13 @@ function PassNightTurnContent({
               </label>
             )}
 
-            {turn.actionKind === 'vidente' && seerCheckedId && (
-              <div
-                className="rounded-2xl border border-sky-400/50 bg-sky-950/40 p-4 text-center"
-                data-testid="seer-vision-card"
-              >
-                {(() => {
-                  const target = state.players.find((pl) => pl.id === seerCheckedId);
-                  const isWolf = target ? isWolfPlayer(target) : false;
-                  return (
-                    <>
-                      <Sparkles className="mx-auto h-6 w-6 text-sky-300" />
-                      <p className="mt-1 text-xs text-sky-200">
-                        Visão sobre <strong>{target?.name}</strong>:
-                      </p>
-                      <p className="mt-1 text-lg font-black text-white">
-                        {isWolf ? '🐺 É Lobisomem (Alcateia)!' : '🏡 Inocente à visão'}
-                      </p>
-                    </>
-                  );
-                })()}
-              </div>
-            )}
+            {(turn.actionKind === 'vidente' || turn.actionKind === 'vidente_aura') &&
+              seerCheckedId && (
+                <SeerVisionCard
+                  target={state.players.find((pl) => pl.id === seerCheckedId)}
+                  mode={turn.actionKind === 'vidente' ? 'exact' : 'aura'}
+                />
+              )}
           </div>
         )}
 
@@ -918,7 +949,7 @@ function PassNightTurnContent({
       </div>
 
       <BottomActionBar>
-        {turn.actionKind === 'vidente' && !seerCheckedId ? (
+        {(turn.actionKind === 'vidente' || turn.actionKind === 'vidente_aura') && !seerCheckedId ? (
           <button
             type="button"
             disabled={selectedTargets.length !== 1}
@@ -927,7 +958,7 @@ function PassNightTurnContent({
             className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-sky-400 px-4 text-sm font-extrabold text-slate-950 disabled:opacity-40"
           >
             <Sparkles className="h-4 w-4" />
-            Revelar Visão da Vidente
+            {turn.actionKind === 'vidente' ? 'Revelar Papel Exato' : 'Revelar Aura'}
           </button>
         ) : (
           <button
@@ -954,6 +985,7 @@ export function NightScreen({
   onSubmitPassNightTurn,
   onCancelMatch,
   onOpenReorderPlayers,
+  onOpenMatchCatalog,
   onRepeatNarration,
   onToggleMute,
   onCycleRate,
@@ -975,16 +1007,31 @@ export function NightScreen({
             onToggleMute={onToggleMute}
             onCycleRate={onCycleRate}
           />
-          {isPassPhoneMode && state.round === 1 && onCancelMatch && (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={onCancelMatch}
-                data-testid="night-back-setup-btn"
-                className="rounded-xl border border-slate-700 bg-[#0D121F] px-3.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-500"
-              >
-                Voltar
-              </button>
+          {(onOpenMatchCatalog || (isPassPhoneMode && state.round === 1 && onCancelMatch)) && (
+            <div className="flex items-center justify-between gap-2">
+              {onOpenMatchCatalog ? (
+                <button
+                  type="button"
+                  onClick={onOpenMatchCatalog}
+                  data-testid="in-game-catalog-btn"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-[#0D121F] px-3 py-1.5 text-xs font-semibold text-amber-300 hover:border-amber-400/50"
+                >
+                  <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                  Papéis da Partida
+                </button>
+              ) : (
+                <span />
+              )}
+              {isPassPhoneMode && state.round === 1 && onCancelMatch && (
+                <button
+                  type="button"
+                  onClick={onCancelMatch}
+                  data-testid="night-back-setup-btn"
+                  className="rounded-xl border border-slate-700 bg-[#0D121F] px-3.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-500"
+                >
+                  Voltar
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1016,10 +1063,10 @@ export function NightScreen({
               className="mt-4 rounded-2xl border border-slate-800 bg-[#0D121F] px-4 py-2.5 text-xs text-slate-200"
               data-testid="voted-summary-badge"
             >
-              Eliminado na votação: <strong>{lynchedPlayer.name}</strong>{' '}
+              Eliminado na votação: <strong>{lynchedPlayer.name}</strong>
               {state.config.revealVotedRole
-                ? `(${lynchedRole.emoji} ${lynchedRole.name})`
-                : '— papel em segredo'}
+                ? ` (${lynchedRole.emoji} ${lynchedRole.name})`
+                : ''}
             </div>
           )}
 

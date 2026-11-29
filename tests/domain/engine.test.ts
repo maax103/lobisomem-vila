@@ -47,7 +47,7 @@ function createDeterministicState(roles: RoleId[], mode: GameMode = 'moderador')
   };
 }
 
-describe('Motor de regras do Lobisomem (18 papéis)', () => {
+describe('Motor de regras do Lobisomem (19 papéis)', () => {
   it('faz revelação sequencial de cartas até a Noite 1 e suporta 10 jogadores completos', () => {
     const players = makePlayers(10);
     let state = createMatch({
@@ -403,5 +403,42 @@ describe('Motor de regras do Lobisomem (18 papéis)', () => {
     };
     const reorderedAlive = reorderMatchPlayers(withDead, ['p2', 'p3', 'p1']);
     expect(reorderedAlive.players.map((p) => p.id)).toEqual(['p2', 'p3', 'p1', 'p4']);
+  });
+
+  it('diferencia Vidente (papel exato) da Vidente de Aura (apenas Lobisomem ou Inocente)', () => {
+    let modState = createDeterministicState(
+      ['lobisomem', 'vidente', 'vidente_aura', 'bruxa', 'aldeao'],
+      'moderador',
+    );
+    modState = revealAllRolesForModerator(modState);
+    modState = startNight(modState);
+    expect(modState.nightQueue).toEqual(['lobisomens', 'bruxa', 'vidente', 'vidente_aura']);
+
+    modState = submitNightStep(modState, { targetIds: ['p5'] }); // lobos
+    modState = submitNightStep(modState, {}); // bruxa
+    expect(modState.currentNightStep?.step).toBe('vidente');
+    modState = submitNightStep(modState, { targetIds: ['p4'] }); // Vidente vê Bruxa
+    expect(modState.currentNightStep?.step).toBe('vidente_aura');
+    modState = submitNightStep(modState, { targetIds: ['p4'] }); // Vidente de Aura vê Inocente
+
+    const seerEvent = modState.events.find((e) => e.type === 'vidente');
+    const auraEvent = modState.events.find((e) => e.type === 'vidente_aura');
+    expect(seerEvent?.text).toContain('Bruxa');
+    expect(auraEvent?.text).toContain('Inocente');
+
+    let passState = createDeterministicState(
+      ['lobisomem', 'vidente', 'vidente_aura', 'aldeao'],
+      'passar_celular',
+    );
+    passState = startNight(passState);
+    passState = submitPassNightTurn(passState, { targetIds: ['p4'] });
+    expect(passState.currentPassTurn?.actionKind).toBe('vidente');
+    passState = submitPassNightTurn(passState, { targetIds: ['p1'] });
+    expect(passState.currentPassTurn?.actionKind).toBe('vidente_aura');
+    passState = submitPassNightTurn(passState, { targetIds: ['p1'] });
+    passState = submitPassNightTurn(passState, {});
+
+    expect(passState.events.find((e) => e.type === 'vidente')?.text).toContain('Lobisomem');
+    expect(passState.events.find((e) => e.type === 'vidente_aura')?.text).toContain('Lobisomem');
   });
 });

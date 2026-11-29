@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildCatalogShareUrl,
+  deriveDeckFromPlayers,
+  parseCatalogDeck,
+  parseCatalogSearchParams,
+  serializeCatalogDeck,
+} from '../../src/domain/impl/catalogLink';
+import {
   ROLE_PRESETS,
   adaptPresetToPlayerCount,
   computeDeckBalance,
@@ -8,10 +15,10 @@ import {
 import { ROLE_IDS, ROLE_LIST } from '../../src/domain/impl/roles';
 
 describe('Catálogo de personagens e presets balanceados', () => {
-  it('inclui todos os 18 personagens de referência distribuídos nas 3 facções', () => {
-    expect(ROLE_IDS).toHaveLength(18);
+  it('inclui todos os 19 personagens distribuídos nas 3 facções', () => {
+    expect(ROLE_IDS).toHaveLength(19);
     expect(ROLE_LIST.filter((r) => r.faction === 'alcateia')).toHaveLength(4);
-    expect(ROLE_LIST.filter((r) => r.faction === 'vila')).toHaveLength(10);
+    expect(ROLE_LIST.filter((r) => r.faction === 'vila')).toHaveLength(11);
     expect(ROLE_LIST.filter((r) => r.faction === 'neutro')).toHaveLength(4);
 
     for (const role of ROLE_LIST) {
@@ -47,5 +54,51 @@ describe('Catálogo de personagens e presets balanceados', () => {
       expect(balance.wolfCount).toBeGreaterThanOrEqual(1);
       expect(balance.wolfCount).toBeLessThan(target - balance.wolfCount);
     }
+  });
+
+  it('serializa, valida e reconstrói links compartilháveis de catálogo preservando o subpath', () => {
+    const derived = deriveDeckFromPlayers([
+      { initialRole: 'lobisomem' },
+      { initialRole: 'vidente' },
+      { initialRole: 'vidente_aura' },
+      { initialRole: 'aldeao' },
+      { initialRole: 'aldeao' },
+    ]);
+    expect(derived).toEqual({
+      lobisomem: 1,
+      vidente: 1,
+      vidente_aura: 1,
+      aldeao: 2,
+    });
+
+    const serialized = serializeCatalogDeck(derived);
+    expect(parseCatalogDeck(serialized)).toEqual(derived);
+    expect(parseCatalogDeck('invalido:9,vidente_aura:1,aldeao:abc')).toEqual({
+      vidente_aura: 1,
+      aldeao: 1,
+    });
+
+    const matchUrl = buildCatalogShareUrl('https://maax103.github.io/lobisomem-vila/', {
+      scope: 'match',
+      deck: derived,
+    });
+    expect(matchUrl.startsWith('https://maax103.github.io/lobisomem-vila/?')).toBe(true);
+    const parsedMatch = parseCatalogSearchParams(new URL(matchUrl).search);
+    expect(parsedMatch).toEqual({
+      open: true,
+      scope: 'match',
+      deck: derived,
+    });
+
+    const allUrl = buildCatalogShareUrl('https://maax103.github.io/lobisomem-vila/', {
+      scope: 'all',
+      deck: derived,
+    });
+    const parsedAll = parseCatalogSearchParams(new URL(allUrl).search);
+    expect(parsedAll).toEqual({
+      open: true,
+      scope: 'all',
+      deck: derived,
+    });
   });
 });

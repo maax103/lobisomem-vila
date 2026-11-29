@@ -92,12 +92,13 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
       expect(addBtnBox.x + addBtnBox.width).toBeLessThanOrEqual(viewport.width);
     }
 
-    // Abre guia dos 18 personagens e fecha
-    await page.getByRole('button', { name: '18 Papéis' }).click();
-    await expect(page.getByText('Guia dos 18 Personagens')).toBeVisible();
+    // Abre catálogo completo de personagens e fecha
+    await page.getByTestId('open-catalog-btn').click();
+    await expect(page.getByRole('heading', { name: 'Catálogo de Papéis' })).toBeVisible();
     await expect(page.getByText('Lobisomem Alfa')).toBeVisible();
+    await expect(page.getByText('Vidente de Aura')).toBeVisible();
     await expect(page.getByText('Bobo da Corte')).toBeVisible();
-    await page.getByRole('button', { name: 'Fechar guia de personagens' }).click();
+    await page.getByTestId('close-catalog-btn').click();
 
     // Envia uma foto para o avatar da Ana e garante salvamento
     await page.getByRole('button', { name: 'Alterar avatar de Ana' }).click();
@@ -129,7 +130,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
         };
       });
     });
-    expect(roleCardsAudit.length).toBe(18);
+    expect(roleCardsAudit.length).toBe(19);
     for (const card of roleCardsAudit) {
       expect(card.webkitLineClamp).not.toBe('2');
       expect(card.clipped).toBe(false);
@@ -160,6 +161,13 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     }
     expect(new Set(sliderHeights).size).toBe(1);
 
+    // Valida 5 opções de voz neural em Voz & Mesa
+    await expect(page.getByTestId('piper-voice-pt_BR-faber-medium')).toBeVisible();
+    await expect(page.getByTestId('piper-voice-pt_BR-cadu-medium')).toBeVisible();
+    await expect(page.getByTestId('piper-voice-pt_BR-jeff-medium')).toBeVisible();
+    await expect(page.getByTestId('piper-voice-pt_BR-edresson-low')).toBeVisible();
+    await expect(page.getByTestId('piper-voice-pt_PT-tugão-medium')).toBeVisible();
+
     await page.getByRole('button', { name: 'Só Texto' }).click();
     await page.getByTestId('test-narrator-btn').click();
     await expect(page.getByTestId('voice-test-feedback')).toContainText(/Só Texto/i);
@@ -179,15 +187,18 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await runModeratorNightUntilDawnWithKill(page);
 
     await expect(page.getByText('Amanhecer na Vila')).toBeVisible();
-    await expect(page.getByTestId('dawn-reveal-rule-badge')).toContainText('permanece em segredo');
-    const deadRoleBadges = page.locator('[data-testid^="dead-player-role-"]');
-    const deadRoleCount = await deadRoleBadges.count();
-    expect(deadRoleCount).toBeGreaterThanOrEqual(1);
-    for (let i = 0; i < deadRoleCount; i++) {
-      await expect(deadRoleBadges.nth(i)).toHaveText('Papel em segredo');
-    }
+    await expect(page.getByTestId('dawn-reveal-rule-badge')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="dead-player-role-"]')).toHaveCount(0);
     await page.getByTestId('open-debate-btn').click();
     await expect(page.getByTestId('debate-timer')).toBeVisible();
+
+    for (let i = 0; i < 12; i++) {
+      if ((await page.getByTestId('debate-timer').textContent()) === '00:00') break;
+      await page.getByTestId('debate-minus-30s-btn').click();
+    }
+    await expect(page.getByTestId('debate-alarm-banner')).toBeVisible();
+    await page.getByTestId('dismiss-debate-alarm-btn').click();
+
     await page.getByTestId('go-to-vote-btn').click();
     await page.locator('[data-testid^="vote-candidate-"]').first().click();
     await page.getByTestId('confirm-vote-eliminate-btn').click();
@@ -364,12 +375,8 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     }
 
     await expect(page.getByRole('heading', { name: 'Amanhecer na Vila' })).toBeVisible();
-    await expect(page.getByTestId('dawn-reveal-rule-badge')).toContainText('permanece em segredo');
-    const dawnDeadRoleBadges = page.locator('[data-testid^="dead-player-role-"]');
-    const dawnDeadRoleCount = await dawnDeadRoleBadges.count();
-    for (let i = 0; i < dawnDeadRoleCount; i++) {
-      await expect(dawnDeadRoleBadges.nth(i)).toHaveText('Papel em segredo');
-    }
+    await expect(page.getByTestId('dawn-reveal-rule-badge')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="dead-player-role-"]')).toHaveCount(0);
     await expectFixedBottomButton(page, 'open-debate-btn');
     await expect(page.getByTestId('narrator-caption')).toContainText('turnos secretos');
     await expect(page.getByTestId('narrator-caption')).not.toContainText('abrir os olhos');
@@ -402,11 +409,11 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
 
     await page.getByTestId('go-to-vote-btn').click();
     await expectFixedBottomButton(page, 'confirm-vote-eliminate-btn');
-    await expect(page.getByTestId('vote-reveal-rule-badge')).toContainText('permanece em segredo');
+    await expect(page.getByTestId('vote-reveal-rule-badge')).toHaveCount(0);
 
     await page.locator('[data-testid^="vote-candidate-"]').first().click();
     await page.getByTestId('confirm-vote-eliminate-btn').click();
-    await expect(page.getByTestId('narrator-caption')).toContainText('permanece em segredo');
+    await expect(page.getByTestId('narrator-caption')).not.toContainText('segredo');
     await expect(page.getByTestId('narrator-caption')).not.toContainText('papel revelado');
 
     if (await page.getByText('Último Tiro do Caçador').isVisible()) {
@@ -415,7 +422,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     }
 
     await expect(page.getByRole('heading', { name: 'Noite 2 na Vila' })).toBeVisible();
-    await expect(page.getByTestId('voted-summary-badge')).toContainText('papel em segredo');
+    await expect(page.getByTestId('voted-summary-badge')).not.toContainText('segredo');
     expect(pageErrors).toEqual([]);
     expect(failedResponses).toEqual([]);
   });
@@ -510,8 +517,51 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     const badgeCount = await revealedBadges.count();
     expect(badgeCount).toBeGreaterThanOrEqual(1);
     for (let i = 0; i < badgeCount; i++) {
-      await expect(revealedBadges.nth(i)).not.toContainText('Papel em segredo');
+      await expect(revealedBadges.nth(i)).not.toContainText('segredo');
     }
+    expect(pageErrors).toEqual([]);
+    expect(failedResponses).toEqual([]);
+  });
+
+  test('abre catálogo compartilhável pela URL com filtro da partida, visão geral e animações', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const failedResponses: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('response', (res) => {
+      if (res.status() >= 400 && res.url().startsWith('http://127.0.0.1')) {
+        failedResponses.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.goto(
+      '/?catalogo=partida&papeis=lobisomem:2,vidente:1,vidente_aura:1,bruxa:1,cacador:1,aldeao:2',
+    );
+    await expect(page.getByRole('heading', { name: 'Catálogo de Papéis' })).toBeVisible();
+    await expect(page.locator('[data-testid^="catalog-role-card-"]')).toHaveCount(6);
+    await expect(page.getByTestId('catalog-role-qty-lobisomem')).toHaveText('2×');
+
+    const overflowMatch = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflowMatch).toBe(false);
+
+    // Abre detalhe de personagem com SVG animado e reproduz spotlight
+    await page.getByTestId('catalog-role-card-vidente_aura').click();
+    await expect(page.getByTestId('catalog-role-detail')).toBeVisible();
+    await page.getByTestId('catalog-play-spotlight-btn').click();
+    await expect(page.getByTestId('role-spotlight-overlay')).toBeVisible();
+    await page.getByTestId('role-spotlight-overlay').click();
+    await expect(page.getByTestId('role-spotlight-overlay')).toBeHidden({ timeout: 3000 });
+    await page.getByTestId('close-role-detail-btn').click();
+
+    // Alterna para todos os 19 papéis
+    await page.getByTestId('catalog-scope-all').click();
+    await expect(page.locator('[data-testid^="catalog-role-card-"]')).toHaveCount(19);
+    await page.getByTestId('catalog-go-to-game-btn').click();
+    await expect(page.getByTestId('start-match-btn')).toBeVisible();
+
     expect(pageErrors).toEqual([]);
     expect(failedResponses).toEqual([]);
   });

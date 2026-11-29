@@ -1,5 +1,6 @@
 import type {
   AmbienceMood,
+  CacheClearResult,
   NarrationPlaybackState,
   PiperVoiceId,
   SfxKind,
@@ -226,24 +227,94 @@ export class NarratorController {
     }
   }
 
-  async removePiperVoice(voiceId: PiperVoiceId): Promise<void> {
-    await this.piper.removeVoice(voiceId);
-    const cachedVoices = await this.piper.getStoredVoices();
-    const ready = cachedVoices.includes(this.state.voiceId);
-    this.emit({
-      activeBackend:
+  async removePiperVoice(voiceId: PiperVoiceId): Promise<CacheClearResult> {
+    this.stopSpeech();
+    try {
+      await this.piper.removeVoice(voiceId);
+      const cachedVoices = await this.piper.getStoredVoices();
+      const stillPresent = cachedVoices.includes(voiceId);
+      const ready = cachedVoices.includes(this.state.voiceId);
+      const nextBackend: TtsBackend =
         this.state.preferredBackend === 'silent'
           ? 'silent'
           : ready && this.state.preferredBackend === 'piper'
             ? 'piper'
-            : 'webspeech',
-      download: {
-        status: ready ? 'ready' : 'idle',
-        progress: ready ? 100 : 0,
-        voiceId: this.state.voiceId,
-        cachedVoices,
-      },
-    });
+            : 'webspeech';
+
+      this.emit({
+        activeBackend: nextBackend,
+        download: {
+          status: ready ? 'ready' : 'idle',
+          progress: ready ? 100 : 0,
+          voiceId: this.state.voiceId,
+          cachedVoices,
+          errorMessage: stillPresent
+            ? 'Não foi possível remover este modelo no armazenamento local.'
+            : undefined,
+        },
+      });
+
+      if (stillPresent) {
+        return {
+          ok: false,
+          remainingCount: cachedVoices.length,
+          message:
+            'O Safari manteve o arquivo em cache. Se persistir, limpe os dados do site em Ajustes > Safari.',
+        };
+      }
+
+      return {
+        ok: true,
+        remainingCount: cachedVoices.length,
+        message: 'Cache desta voz removido do aparelho.',
+      };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Falha ao limpar cache da voz.';
+      return {
+        ok: false,
+        remainingCount: this.state.download.cachedVoices.length,
+        message: msg,
+      };
+    }
+  }
+
+  async clearAllPiperCache(): Promise<CacheClearResult> {
+    this.stopSpeech();
+    try {
+      await this.piper.removeAllVoices();
+      const cachedVoices = await this.piper.getStoredVoices();
+      const ready = cachedVoices.includes(this.state.voiceId);
+      const ok = cachedVoices.length === 0;
+      this.emit({
+        activeBackend:
+          this.state.preferredBackend === 'silent'
+            ? 'silent'
+            : ready && this.state.preferredBackend === 'piper'
+              ? 'piper'
+              : 'webspeech',
+        download: {
+          status: ready ? 'ready' : 'idle',
+          progress: ready ? 100 : 0,
+          voiceId: this.state.voiceId,
+          cachedVoices,
+          errorMessage: ok ? undefined : 'Alguns arquivos permaneceram no cache do navegador.',
+        },
+      });
+      return {
+        ok,
+        remainingCount: cachedVoices.length,
+        message: ok
+          ? 'Todo o cache de vozes neurais foi removido do aparelho.'
+          : 'Alguns arquivos permaneceram em cache; tente limpar nos Ajustes do Safari.',
+      };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Erro ao limpar cache.';
+      return {
+        ok: false,
+        remainingCount: this.state.download.cachedVoices.length,
+        message: msg,
+      };
+    }
   }
 
   setBackend(backend: TtsBackend): void {

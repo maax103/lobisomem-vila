@@ -14,7 +14,7 @@ import type {
   RoundEvent,
   WinnerResult,
 } from '../api/types';
-import { ROLE_IDS, isPackWolfRole } from './roles';
+import { ROLE_IDS, getRoleDefinition, isPackWolfRole } from './roles';
 import { countDeckCards } from './presets';
 
 function shuffleList<T>(items: T[], rng: () => number): T[] {
@@ -314,7 +314,17 @@ function buildNightStepState(state: GameState, step: NightStepType): NightStepSt
         step,
         activePlayerIds: seers.map((p) => p.id),
         title: 'Vidente',
-        subtitle: 'Escolha 1 jogador para investigar sua verdadeira natureza.',
+        subtitle: 'Escolha 1 jogador para revelar exatamente qual função ele tem na partida.',
+        requiresTargetCount: 1,
+      };
+    }
+    case 'vidente_aura': {
+      const auraSeers = alive.filter((p) => p.currentRole === 'vidente_aura');
+      return {
+        step,
+        activePlayerIds: auraSeers.map((p) => p.id),
+        title: 'Vidente de Aura',
+        subtitle: 'Escolha 1 jogador para saber apenas se ele é Lobisomem ou Inocente.',
         requiresTargetCount: 1,
       };
     }
@@ -361,6 +371,9 @@ function buildInitialNightQueue(state: GameState): NightStepType[] {
   }
   if (alive.some((p) => p.currentRole === 'vidente')) {
     queue.push('vidente');
+  }
+  if (alive.some((p) => p.currentRole === 'vidente_aura')) {
+    queue.push('vidente_aura');
   }
   if (alive.some((p) => p.currentRole === 'lider_culto')) {
     queue.push('lider_culto');
@@ -492,7 +505,16 @@ function buildPassNightTurnState(
     return makeTurn(
       'vidente',
       'Vidente',
-      'Escolha 1 jogador para investigar sua verdadeira natureza.',
+      'Escolha 1 jogador para revelar exatamente qual função ele tem na partida.',
+      1,
+    );
+  }
+
+  if (player.currentRole === 'vidente_aura') {
+    return makeTurn(
+      'vidente_aura',
+      'Vidente de Aura',
+      'Escolha 1 jogador para saber apenas se ele é Lobisomem ou Inocente.',
       1,
     );
   }
@@ -727,6 +749,39 @@ export function startNight(state: GameState): GameState {
   };
 }
 
+function recordSeerEvent(
+  events: RoundEvent[],
+  round: number,
+  players: PlayerState[],
+  targetId: string,
+  mode: 'exact' | 'aura',
+): void {
+  const target = getPlayer(players, targetId);
+  if (mode === 'exact') {
+    const roleName = target ? getRoleDefinition(target.currentRole).name : 'Desconhecido';
+    events.push(
+      makeEvent(
+        round,
+        'noite',
+        'vidente',
+        `Vidente investigou ${target?.name ?? 'um jogador'} (${roleName}).`,
+        [targetId],
+      ),
+    );
+    return;
+  }
+  const isWolf = target ? isWolfAlignedForWin(target) : false;
+  events.push(
+    makeEvent(
+      round,
+      'noite',
+      'vidente_aura',
+      `Vidente de Aura investigou ${target?.name ?? 'um jogador'} (${isWolf ? 'Lobisomem' : 'Inocente'}).`,
+      [targetId],
+    ),
+  );
+}
+
 export function submitNightStep(state: GameState, submission: NightStepSubmission): GameState {
   if (state.phase !== 'night_step' || !state.currentNightStep) {
     return state;
@@ -808,20 +863,16 @@ export function submitNightStep(state: GameState, submission: NightStepSubmissio
         throw new Error('A Vidente precisa escolher 1 jogador para investigar.');
       }
       nextChoices.seerTargetId = targetId;
-      const target = getPlayer(nextPlayers, targetId);
-      const isWolf = target ? isWolfAlignedForWin(target) : false;
-
-      // Se ainda não exibiu o resultado ou se quer apenas avançar: retornamos imediatamente ao chamar com outro método?
-      // Não: ao submeter vidente, avançamos normalmente; a UI pode consultar o resultado antes com inspeção ou passando `seerResult`.
-      nextEvents.push(
-        makeEvent(
-          state.round,
-          'noite',
-          'vidente',
-          `Vidente investigou ${target?.name ?? 'um jogador'} (${isWolf ? 'Lobisomem' : 'Inocente'}).`,
-          [targetId],
-        ),
-      );
+      recordSeerEvent(nextEvents, state.round, nextPlayers, targetId, 'exact');
+      break;
+    }
+    case 'vidente_aura': {
+      const targetId = targets[0] ?? null;
+      if (!targetId) {
+        throw new Error('A Vidente de Aura precisa escolher 1 jogador para investigar.');
+      }
+      nextChoices.auraSeerTargetId = targetId;
+      recordSeerEvent(nextEvents, state.round, nextPlayers, targetId, 'aura');
       break;
     }
     case 'lider_culto': {
@@ -947,17 +998,16 @@ export function submitPassNightTurn(
         throw new Error('A Vidente precisa escolher 1 jogador para investigar.');
       }
       nextChoices.seerTargetId = targetId;
-      const target = getPlayer(nextPlayers, targetId);
-      const isWolf = target ? isWolfAlignedForWin(target) : false;
-      nextEvents.push(
-        makeEvent(
-          state.round,
-          'noite',
-          'vidente',
-          `Vidente investigou ${target?.name ?? 'um jogador'} (${isWolf ? 'Lobisomem' : 'Inocente'}).`,
-          [targetId],
-        ),
-      );
+      recordSeerEvent(nextEvents, state.round, nextPlayers, targetId, 'exact');
+      break;
+    }
+    case 'vidente_aura': {
+      const targetId = targets[0] ?? null;
+      if (!targetId) {
+        throw new Error('A Vidente de Aura precisa escolher 1 jogador para investigar.');
+      }
+      nextChoices.auraSeerTargetId = targetId;
+      recordSeerEvent(nextEvents, state.round, nextPlayers, targetId, 'aura');
       break;
     }
     case 'lider_culto': {

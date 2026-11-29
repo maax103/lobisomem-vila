@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { NarratorController } from '../../src/narration/impl/narratorController';
 import {
   buildDawnSpeech,
+  buildDebateTimeUpSpeech,
   buildNightIntroSpeech,
+  buildNightSleepSpeech,
   buildNightStepSpeech,
   buildPassTurnSpeech,
   buildVictorySpeech,
@@ -10,6 +12,7 @@ import {
 } from '../../src/narration/impl/scriptBuilder';
 import { AmbienceEngine } from '../../src/narration/impl/ambienceEngine';
 import {
+  PIPER_VOICE_CATALOG,
   PIPER_VOICE_MAX_SYMBOL_ID,
   PiperTtsAdapter,
   sanitizePiperPhonemeIds,
@@ -34,7 +37,7 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
       elderSurvived: false,
     });
     expect(doubleLoss).toContain('Ana e Bruno');
-    expect(doubleLoss).toContain('papéis permanecem em segredo');
+    expect(doubleLoss).not.toMatch(/segredo/i);
 
     const singleSecret = buildDawnSpeech({
       round: 1,
@@ -43,7 +46,7 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
       elderSurvived: false,
     });
     expect(singleSecret).toContain('sem Ana');
-    expect(singleSecret).toContain('papel permanece em segredo');
+    expect(singleSecret).not.toMatch(/segredo/i);
 
     const singleRevealed = buildDawnSpeech({
       round: 1,
@@ -69,6 +72,9 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
     expect(doubleRevealed).toContain('Bruno (Caçador)');
 
     expect(buildNightStepSpeech({ step: 'guardiao', round: 2 })).toContain('diferente');
+    expect(buildNightStepSpeech({ step: 'vidente_aura', round: 1 })).toContain('Vidente de Aura');
+    expect(buildNightSleepSpeech('vidente_aura')).toContain('Vidente de Aura');
+    expect(buildDebateTimeUpSpeech()).toContain('Tempo esgotado');
     expect(buildVictorySpeech({ winnerTitle: 'Vitória da Vila!', reason: 'Todos os lobos caíram.' })).toContain(
       'Vitória da Vila!',
     );
@@ -85,8 +91,8 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
     expect(buildPassTurnSpeech('Bruno', false)).toBe('Passe o celular para Bruno.');
 
     const secretVoteSpeech = buildVoteEliminationSpeech({ eliminatedName: 'Ana' });
-    expect(secretVoteSpeech).toContain('permanece em segredo');
-    expect(secretVoteSpeech).not.toContain('papel revelado');
+    expect(secretVoteSpeech).toBe('A vila decidiu eliminar Ana.');
+    expect(secretVoteSpeech).not.toMatch(/segredo|papel revelado/i);
 
     const revealedVoteSpeech = buildVoteEliminationSpeech({
       eliminatedName: 'Ana',
@@ -357,5 +363,87 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
     expect(capturedInput.every((id) => id >= 0 && id <= 129)).toBe(true);
     expect(capturedInput).toEqual([1, 0, 38, 0, 14, 0, 2]);
     expect(capturedLen).toEqual([7]);
+  });
+
+  it('expõe 5 vozes neurais em português e limpa cache no Safari OPFS usando removeEntry', async () => {
+    expect(PIPER_VOICE_CATALOG.map((v) => v.id)).toEqual([
+      'pt_BR-faber-medium',
+      'pt_BR-cadu-medium',
+      'pt_BR-jeff-medium',
+      'pt_BR-edresson-low',
+      'pt_PT-tugão-medium',
+    ]);
+
+    const files = new Map<string, Blob>([
+      ['pt_BR-faber-medium.onnx', new Blob(['onnx1'])],
+      ['pt_BR-faber-medium.onnx.json', new Blob(['json1'])],
+      ['pt_BR-cadu-medium.onnx', new Blob(['onnx2'])],
+      ['pt_BR-cadu-medium.onnx.json', new Blob(['json2'])],
+    ]);
+
+    // Simula WebKit do iOS Safari: FileSystemDirectoryHandle possui removeEntry(), mas FileSystemFileHandle NÃO possui remove()
+    const piperDir = {
+      async *keys() {
+        for (const name of files.keys()) yield name;
+      },
+      async getFileHandle(name: string) {
+        if (!files.has(name)) throw new Error('Not found');
+        return {
+          createWritable: async () => ({
+            write: async (blob: Blob) => {
+              files.set(name, blob);
+            },
+            close: async () => undefined,
+          }),
+        };
+      },
+      removeEntry: vi.fn(async (name: string) => {
+        files.delete(name);
+      }),
+    };
+
+    const rootDir = {
+      getDirectoryHandle: vi.fn(async (name: string) => {
+        if (name === 'piper') return piperDir;
+        throw new Error('Unexpected dir');
+      }),
+      removeEntry: vi.fn(async (name: string) => {
+        if (name === 'piper') files.clear();
+      }),
+    };
+
+    const origStorage = navigator.storage;
+    Object.defineProperty(navigator, 'storage', {
+      configurable: true,
+      value: {
+        getDirectory: vi.fn(async () => rootDir),
+      },
+    });
+
+    try {
+      const adapter = new PiperTtsAdapter();
+      const controller = new NarratorController({ piper: adapter });
+      await controller.init({ backend: 'piper', voiceId: 'pt_BR-faber-medium' });
+      expect(controller.getState().download.cachedVoices).toEqual([
+        'pt_BR-faber-medium',
+        'pt_BR-cadu-medium',
+      ]);
+
+      const singleResult = await controller.removePiperVoice('pt_BR-faber-medium');
+      expect(singleResult.ok).toBe(true);
+      expect(piperDir.removeEntry).toHaveBeenCalledWith('pt_BR-faber-medium.onnx');
+      expect(piperDir.removeEntry).toHaveBeenCalledWith('pt_BR-faber-medium.onnx.json');
+      expect(controller.getState().download.cachedVoices).toEqual(['pt_BR-cadu-medium']);
+
+      const allResult = await controller.clearAllPiperCache();
+      expect(allResult.ok).toBe(true);
+      expect(controller.getState().download.cachedVoices).toEqual([]);
+      expect(files.size).toBe(0);
+    } finally {
+      Object.defineProperty(navigator, 'storage', {
+        configurable: true,
+        value: origStorage,
+      });
+    }
   });
 });

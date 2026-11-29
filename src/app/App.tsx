@@ -24,6 +24,11 @@ import {
   submitNightStep,
   submitPassNightTurn,
 } from '../domain/impl/engine';
+import {
+  type CatalogScope,
+  deriveDeckFromPlayers,
+  parseCatalogSearchParams,
+} from '../domain/impl/catalogLink';
 import { adaptPresetToPlayerCount, getPresetById } from '../domain/impl/presets';
 import { getRoleDefinition } from '../domain/impl/roles';
 import type {
@@ -36,6 +41,7 @@ import { getSharedNarratorController } from '../narration/impl/narratorControlle
 import {
   buildDawnSpeech,
   buildDebateStartSpeech,
+  buildDebateTimeUpSpeech,
   buildDebateWarningSpeech,
   buildHunterRevengeSpeech,
   buildNarratorTestPhrase,
@@ -67,7 +73,7 @@ import { DawnAndDayScreen } from './components/DawnAndDayScreen';
 import { GameOverScreen } from './components/GameOverScreen';
 import { NightScreen } from './components/NightScreen';
 import { ReorderPlayersModal } from './components/ReorderPlayersModal';
-import { RoleEncyclopediaModal } from './components/RoleEncyclopediaModal';
+import { RoleCatalogView } from './components/RoleCatalogView';
 import { RoleRevealScreen } from './components/RoleRevealScreen';
 import { SetupScreen } from './components/SetupScreen';
 
@@ -153,10 +159,28 @@ export function App() {
   );
 
   const [avatarPickerPlayerId, setAvatarPickerPlayerId] = useState<string | null>(null);
-  const [encyclopediaOpen, setEncyclopediaOpen] = useState(false);
+  const [standaloneCatalog, setStandaloneCatalog] = useState(() =>
+    typeof window !== 'undefined'
+      ? parseCatalogSearchParams(window.location.search)
+      : { open: false, scope: 'all' as CatalogScope, deck: null },
+  );
+  const [catalogModal, setCatalogModal] = useState<{
+    open: boolean;
+    initialScope: CatalogScope;
+    deck: RoleDeck | null;
+  }>({ open: false, initialScope: 'all', deck: null });
   const [reorderModalOpen, setReorderModalOpen] = useState(false);
 
   const recordedVictoryMatchIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      setStandaloneCatalog(parseCatalogSearchParams(window.location.search));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Inicializa preferências de áudio e subscrição do narrador
   useEffect(() => {
@@ -599,10 +623,10 @@ export function App() {
     } else if (nextState.phase === 'night_intro') {
       const shotRoleNote =
         nextState.config.revealDeadRole && target
-          ? `Seu papel revelado é ${getRoleDefinition(target.currentRole).name}.`
-          : 'O papel permanece em segredo.';
+          ? ` Seu papel revelado é ${getRoleDefinition(target.currentRole).name}.`
+          : '';
       void narrator.speak(
-        `O último tiro do Caçador atingiu ${target?.name ?? 'um sobrevivente'}. ${shotRoleNote} ${buildNightIntroSpeech(nextState.round, nextState.config.mode)}`,
+        `O último tiro do Caçador atingiu ${target?.name ?? 'um sobrevivente'}.${shotRoleNote} ${buildNightIntroSpeech(nextState.round, nextState.config.mode)}`,
         { sfxBefore: 'elimination' },
       );
     }
@@ -619,6 +643,40 @@ export function App() {
   const avatarEditingPlayer = avatarPickerPlayerId
     ? players.find((p) => p.id === avatarPickerPlayerId)
     : undefined;
+
+  function openSetupCatalog(initialScope: CatalogScope) {
+    setCatalogModal({
+      open: true,
+      initialScope,
+      deck,
+    });
+  }
+
+  function openMatchCatalog() {
+    if (!matchState) return;
+    setCatalogModal({
+      open: true,
+      initialScope: 'match',
+      deck: deriveDeckFromPlayers(matchState.players),
+    });
+  }
+
+  if (standaloneCatalog.open) {
+    return (
+      <RoleCatalogView
+        isOpen
+        standalone
+        initialScope={standaloneCatalog.scope}
+        matchDeck={standaloneCatalog.deck}
+        onOpenGame={() => {
+          if (typeof window !== 'undefined' && window.history?.replaceState) {
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+          setStandaloneCatalog({ open: false, scope: 'all', deck: null });
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh overflow-x-hidden bg-[#080B13] text-slate-100">
@@ -663,9 +721,8 @@ export function App() {
             onDownloadPiperVoice={(voiceId: PiperVoiceId) => {
               void narrator.downloadPiperVoice(voiceId);
             }}
-            onRemovePiperVoice={(voiceId: PiperVoiceId) => {
-              void narrator.removePiperVoice(voiceId);
-            }}
+            onRemovePiperVoice={(voiceId: PiperVoiceId) => narrator.removePiperVoice(voiceId)}
+            onClearAllPiperCache={() => narrator.clearAllPiperCache()}
             onPreviewAmbienceVolume={handlePreviewAmbienceVolume}
             onStopAmbiencePreview={handleStopAmbiencePreview}
             onToggleSfx={(enabled) => {
@@ -674,7 +731,8 @@ export function App() {
             }}
             onTestNarrator={handleTestNarrator}
             webSpeechDiagnostics={narrator.getWebSpeechDiagnostics()}
-            onOpenEncyclopedia={() => setEncyclopediaOpen(true)}
+            onOpenEncyclopedia={() => openSetupCatalog('all')}
+            onOpenShareDeckCatalog={() => openSetupCatalog('match')}
             onStartMatch={() => startMatchNow(players)}
           />
         )}
@@ -686,6 +744,7 @@ export function App() {
             onModeratorSkipToNight={() =>
               handleTransitionToNightIntro(revealAllRolesForModerator(matchState))
             }
+            onOpenMatchCatalog={openMatchCatalog}
             onCancelMatch={() => {
               narrator.stopSpeech();
               setMatchState(null);
@@ -706,6 +765,7 @@ export function App() {
               setMatchState(null);
             }}
             onOpenReorderPlayers={() => setReorderModalOpen(true)}
+            onOpenMatchCatalog={openMatchCatalog}
             onRepeatNarration={() => void narrator.repeatLast()}
             onToggleMute={() => narrator.setMuted(!narrationState.muted)}
             onCycleRate={handleCycleRate}
@@ -724,7 +784,12 @@ export function App() {
             onSubmitVote={handleSubmitVote}
             onSubmitHunterShot={handleSubmitHunterShot}
             onDebateThirtySecondsLeft={() => void narrator.speak(buildDebateWarningSpeech())}
-            onOpenEncyclopedia={() => setEncyclopediaOpen(true)}
+            onDebateTimeUp={() =>
+              void narrator.speak(buildDebateTimeUpSpeech(), { sfxBefore: 'timer_alarm' })
+            }
+            onDebateAlarmPulse={() => narrator.playSfx('timer_alarm')}
+            onOpenEncyclopedia={openMatchCatalog}
+            onOpenMatchCatalog={openMatchCatalog}
             onOpenReorderPlayers={() => setReorderModalOpen(true)}
             onRepeatNarration={() => void narrator.repeatLast()}
             onToggleMute={() => narrator.setMuted(!narrationState.muted)}
@@ -737,6 +802,7 @@ export function App() {
             state={matchState}
             narration={narrationState}
             onPlayAgainSameRoster={() => startMatchNow(players)}
+            onOpenMatchCatalog={openMatchCatalog}
             onBackToSetup={() => {
               setReorderModalOpen(false);
               narrator.stopSpeech();
@@ -770,9 +836,11 @@ export function App() {
         />
       )}
 
-      <RoleEncyclopediaModal
-        isOpen={encyclopediaOpen}
-        onClose={() => setEncyclopediaOpen(false)}
+      <RoleCatalogView
+        isOpen={catalogModal.open}
+        initialScope={catalogModal.initialScope}
+        matchDeck={catalogModal.deck}
+        onClose={() => setCatalogModal((prev) => ({ ...prev, open: false }))}
       />
     </div>
   );

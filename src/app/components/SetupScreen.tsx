@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   Scale,
+  Share2,
   Smartphone,
   Sparkles,
   Trash2,
@@ -33,11 +34,13 @@ import {
   countDeckCards,
 } from '../../domain/impl/presets';
 import type {
+  CacheClearResult,
   NarrationPlaybackState,
   PiperVoiceId,
   SpeechTestResult,
   TtsBackend,
 } from '../../narration/api';
+import { PIPER_VOICE_CATALOG } from '../../narration/impl/piperAdapter';
 import type { SavedPhotoEntry, SavedPlayerDto } from '../../storage/api';
 import { AVATAR_BG_COLORS, AVATAR_EMOJIS } from '../../storage/impl/localStorageAdapter';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
@@ -74,13 +77,15 @@ interface SetupScreenProps {
   onChangeBackend: (backend: TtsBackend) => void;
   onChangePiperVoice: (voiceId: PiperVoiceId) => void;
   onDownloadPiperVoice: (voiceId: PiperVoiceId) => void;
-  onRemovePiperVoice: (voiceId: PiperVoiceId) => void;
+  onRemovePiperVoice: (voiceId: PiperVoiceId) => Promise<CacheClearResult>;
+  onClearAllPiperCache: () => Promise<CacheClearResult>;
   onPreviewAmbienceVolume: (volume: number) => void;
   onStopAmbiencePreview: () => void;
   onToggleSfx: (enabled: boolean) => void;
   onTestNarrator: () => Promise<SpeechTestResult>;
   webSpeechDiagnostics?: { supported: boolean; ptVoiceCount: number };
   onOpenEncyclopedia: () => void;
+  onOpenShareDeckCatalog: () => void;
   onStartMatch: () => void;
 }
 
@@ -126,12 +131,14 @@ export function SetupScreen(props: SetupScreenProps) {
     onChangePiperVoice,
     onDownloadPiperVoice,
     onRemovePiperVoice,
+    onClearAllPiperCache,
     onPreviewAmbienceVolume,
     onStopAmbiencePreview,
     onToggleSfx,
     onTestNarrator,
     webSpeechDiagnostics,
     onOpenEncyclopedia,
+    onOpenShareDeckCatalog,
     onStartMatch,
   } = props;
 
@@ -143,6 +150,8 @@ export function SetupScreen(props: SetupScreenProps) {
     backend?: TtsBackend;
     errorCode?: string;
   }>({ status: 'idle' });
+  const [cacheFeedback, setCacheFeedback] = useState<CacheClearResult | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
 
   const stopPreviewRef = useRef(onStopAmbiencePreview);
 
@@ -186,6 +195,28 @@ export function SetupScreen(props: SetupScreenProps) {
     onChangeBackend(backend);
   }
 
+  async function handleRemoveVoiceCache(voiceId: PiperVoiceId) {
+    setClearingCache(true);
+    setCacheFeedback(null);
+    try {
+      const result = await onRemovePiperVoice(voiceId);
+      setCacheFeedback(result);
+    } finally {
+      setClearingCache(false);
+    }
+  }
+
+  async function handleClearAllVoicesCache() {
+    setClearingCache(true);
+    setCacheFeedback(null);
+    try {
+      const result = await onClearAllPiperCache();
+      setCacheFeedback(result);
+    } finally {
+      setClearingCache(false);
+    }
+  }
+
   const balance = useMemo(() => computeDeckBalance(deck), [deck]);
   const totalCards = countDeckCards(deck);
   const countsMatch = players.length >= 4 && totalCards === players.length;
@@ -226,7 +257,7 @@ export function SetupScreen(props: SetupScreenProps) {
                 Lobisomem da Vila
               </h1>
               <p className="mt-0.5 text-[11px] text-slate-400 truncate">
-                Roda presencial • 18 papéis • IA local
+                Roda presencial • {ROLE_LIST.length} papéis • IA local
               </p>
             </div>
           </div>
@@ -234,10 +265,11 @@ export function SetupScreen(props: SetupScreenProps) {
           <button
             type="button"
             onClick={onOpenEncyclopedia}
+            data-testid="open-catalog-btn"
             className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111726] px-3 py-2 text-xs font-semibold text-amber-300 hover:border-amber-400/50"
           >
             <BookOpen className="h-4 w-4 shrink-0" />
-            18 Papéis
+            Catálogo ({ROLE_LIST.length})
           </button>
         </div>
 
@@ -566,9 +598,19 @@ export function SetupScreen(props: SetupScreenProps) {
                   {warn}
                 </p>
               ))}
+
+              <button
+                type="button"
+                onClick={onOpenShareDeckCatalog}
+                data-testid="setup-share-deck-catalog-btn"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-400/20"
+              >
+                <Share2 className="h-3.5 w-3.5 shrink-0" />
+                Compartilhar link dos papéis desta partida
+              </button>
             </div>
 
-            {/* Customização dos 18 Personagens */}
+            {/* Customização dos Personagens */}
             <div className="space-y-5">
               {FACTION_GROUPS.map((group) => {
                 const roles = ROLE_LIST.filter((r) => r.faction === group.faction);
@@ -898,48 +940,58 @@ export function SetupScreen(props: SetupScreenProps) {
               {narration.preferredBackend === 'piper' && (
                 <div className="space-y-3 rounded-xl border border-slate-800 bg-[#080B13] p-3">
                   <div className="space-y-1.5">
-                    <p className="text-xs font-semibold text-slate-300">Modelo Piper PT-BR</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-slate-300">
+                        Vozes da IA Neural ({PIPER_VOICE_CATALOG.length} opções)
+                      </p>
+                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                        {narration.download.cachedVoices.length} em cache
+                      </span>
+                    </div>
                     <div className="grid grid-cols-1 gap-2">
-                      {(
-                        [
-                          {
-                            id: 'pt_BR-faber-medium' as PiperVoiceId,
-                            title: 'Faber Natural (Recomendada)',
-                            desc: 'Entonação natural para narração (~60 MB cache local)',
-                          },
-                          {
-                            id: 'pt_BR-edresson-low' as PiperVoiceId,
-                            title: 'Edresson Leve (Celular básico)',
-                            desc: 'Menor uso de memória RAM (~28 MB cache local)',
-                          },
-                        ] as const
-                      ).map((voice) => {
+                      {PIPER_VOICE_CATALOG.map((voice) => {
                         const isSelected = narration.voiceId === voice.id;
                         const isCached = narration.download.cachedVoices.includes(voice.id);
                         return (
                           <button
                             key={voice.id}
                             type="button"
-                            onClick={() => onChangePiperVoice(voice.id)}
-                            className={`rounded-xl border p-2.5 text-left ${
+                            onClick={() => {
+                              setCacheFeedback(null);
+                              onChangePiperVoice(voice.id);
+                            }}
+                            data-testid={`piper-voice-${voice.id}`}
+                            className={`rounded-xl border p-2.5 text-left transition ${
                               isSelected
                                 ? 'border-amber-400 bg-amber-400/10'
-                                : 'border-slate-800 bg-[#111726]'
+                                : 'border-slate-800 bg-[#111726] hover:border-slate-700'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-white">{voice.title}</span>
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <span className="text-xs font-bold text-white">{voice.title}</span>
+                                <span className="rounded-md border border-slate-700 bg-[#080B13] px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+                                  {voice.accentLabel}
+                                </span>
+                                {voice.recommended && (
+                                  <span className="rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                                    Recomendada
+                                  </span>
+                                )}
+                              </div>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                   isCached
                                     ? 'bg-emerald-500/20 text-emerald-300'
                                     : 'bg-slate-800 text-slate-400'
                                 }`}
                               >
-                                {isCached ? 'Offline OK' : 'Não baixada'}
+                                {isCached ? 'Offline OK' : voice.sizeLabel}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-slate-400">{voice.desc}</p>
+                            <p className="mt-0.5 text-[11px] text-slate-400 leading-snug">
+                              {voice.description}
+                            </p>
                           </button>
                         );
                       })}
@@ -963,27 +1015,74 @@ export function SetupScreen(props: SetupScreenProps) {
                       </div>
                     </div>
                   ) : narration.download.cachedVoices.includes(narration.voiceId) ? (
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-emerald-300">
                         Modelo neural salvo no aparelho e pronto para uso offline.
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onRemovePiperVoice(narration.voiceId)}
-                        className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:border-rose-400 hover:text-rose-300"
-                      >
-                        Limpar cache
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={clearingCache}
+                          onClick={() => void handleRemoveVoiceCache(narration.voiceId)}
+                          data-testid="clear-piper-cache-btn"
+                          className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:border-rose-400 hover:text-rose-300 disabled:opacity-50"
+                        >
+                          {clearingCache ? 'Limpando...' : 'Limpar cache'}
+                        </button>
+                        {narration.download.cachedVoices.length > 1 && (
+                          <button
+                            type="button"
+                            disabled={clearingCache}
+                            onClick={() => void handleClearAllVoicesCache()}
+                            data-testid="clear-all-piper-cache-btn"
+                            className="rounded-lg border border-rose-500/40 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                          >
+                            Limpar todas ({narration.download.cachedVoices.length})
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => onDownloadPiperVoice(narration.voiceId)}
-                      className="flex w-full min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 hover:bg-amber-400/25"
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCacheFeedback(null);
+                          onDownloadPiperVoice(narration.voiceId);
+                        }}
+                        data-testid="download-piper-voice-btn"
+                        className="flex w-full min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 text-xs font-bold text-amber-200 hover:bg-amber-400/25"
+                      >
+                        <Download className="h-4 w-4" />
+                        Baixar voz selecionada para rodar offline
+                      </button>
+
+                      {narration.download.cachedVoices.length > 0 && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-slate-400">
+                            Outras vozes em cache: {narration.download.cachedVoices.length}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={clearingCache}
+                            onClick={() => void handleClearAllVoicesCache()}
+                            data-testid="clear-all-piper-cache-btn"
+                            className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:border-rose-400 hover:text-rose-300 disabled:opacity-50"
+                          >
+                            {clearingCache ? 'Limpando...' : 'Limpar cache'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {cacheFeedback && (
+                    <p
+                      data-testid="cache-clear-feedback"
+                      className={`text-xs ${cacheFeedback.ok ? 'text-emerald-300' : 'text-rose-300'}`}
                     >
-                      <Download className="h-4 w-4" />
-                      Baixar voz {narration.voiceId} para rodar offline
-                    </button>
+                      {cacheFeedback.message}
+                    </p>
                   )}
 
                   {narration.download.errorMessage && (
@@ -1037,7 +1136,7 @@ export function SetupScreen(props: SetupScreenProps) {
                 </div>
 
                 <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#080B13] px-3 py-2.5 text-xs text-slate-200">
-                  <span>Efeitos sonoros (uivo, sino do amanhecer, eliminação)</span>
+                  <span>Efeitos sonoros (uivo, sino do amanhecer, despertador, eliminação)</span>
                   <input
                     type="checkbox"
                     checked={narration.sfxEnabled}

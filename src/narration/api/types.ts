@@ -1,6 +1,26 @@
 export type TtsBackend = 'piper' | 'webspeech' | 'silent';
 
-export type PiperVoiceId = 'pt_BR-faber-medium' | 'pt_BR-edresson-low';
+export type PiperVoiceId =
+  | 'pt_BR-faber-medium'
+  | 'pt_BR-cadu-medium'
+  | 'pt_BR-jeff-medium'
+  | 'pt_BR-edresson-low'
+  | 'pt_PT-tugão-medium';
+
+export interface PiperVoiceMeta {
+  id: PiperVoiceId;
+  title: string;
+  accentLabel: string;
+  description: string;
+  sizeLabel: string;
+  recommended?: boolean;
+}
+
+export interface CacheClearResult {
+  ok: boolean;
+  remainingCount: number;
+  message: string;
+}
 
 export type TtsDownloadStatus = 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
 
@@ -18,6 +38,7 @@ export type SfxKind =
   | 'night_howl'
   | 'dawn_chime'
   | 'heartbeat'
+  | 'timer_alarm'
   | 'elimination'
   | 'victory'
   | 'tap';
@@ -57,6 +78,7 @@ export interface NightCueInput {
     | 'lobisomem_alfa'
     | 'bruxa'
     | 'vidente'
+    | 'vidente_aura'
     | 'lider_culto';
   round: number;
 }

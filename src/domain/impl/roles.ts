@@ -51,7 +51,7 @@ export const ROLE_DEFINITIONS: Record<RoleId, RoleDefinition> = {
     emoji: '🕯️',
     accentColor: '#FB7185',
     balanceWeight: -6,
-    shortSummary: 'Aliado humano dos lobisomens: descobre quem eles são na 1ª noite e aparece inocente à Vidente.',
+    shortSummary: 'Aliado humano dos lobisomens: descobre quem eles são na 1ª noite e aparece inocente à Vidente de Aura.',
     nightInstruction: 'Na 1ª noite, veja quem são os lobisomens. Ajude a confundir a vila durante o dia.',
     wakeOrder: 40,
     wakeNight: 'first_only',
@@ -79,9 +79,23 @@ export const ROLE_DEFINITIONS: Record<RoleId, RoleDefinition> = {
     emoji: '🔮',
     accentColor: '#38BDF8',
     balanceWeight: 7,
-    shortSummary: 'Investiga 1 jogador por noite para descobrir se ele é Lobisomem ou Inocente.',
-    nightInstruction: 'Escolha 1 jogador para revelar se ele pertence à alcateia ou é inocente.',
+    shortSummary: 'Investiga 1 jogador por noite e descobre exatamente qual é a função dele na partida (ex.: Bruxa, Caçador ou Lobisomem).',
+    nightInstruction: 'Escolha 1 jogador para revelar exatamente qual papel ele tem na partida.',
     wakeOrder: 90,
+    wakeNight: 'every',
+    maxCount: 1,
+    tags: ['vila', 'investigacao'],
+  },
+  vidente_aura: {
+    id: 'vidente_aura',
+    name: 'Vidente de Aura',
+    faction: 'vila',
+    emoji: '👁️',
+    accentColor: '#22D3EE',
+    balanceWeight: 5,
+    shortSummary: 'Investiga a aura de 1 jogador por noite para saber apenas se ele é Lobisomem ou Inocente.',
+    nightInstruction: 'Escolha 1 jogador para descobrir apenas se ele pertence à alcateia ou é inocente.',
+    wakeOrder: 92,
     wakeNight: 'every',
     maxCount: 1,
     tags: ['vila', 'investigacao'],
@@ -262,6 +276,10 @@ export const ROLE_LIST: RoleDefinition[] = ROLE_IDS.map((id) => ROLE_DEFINITIONS
 
 export function getRoleDefinition(roleId: RoleId): RoleDefinition {
   return ROLE_DEFINITIONS[roleId];
+}
+
+export function isRoleId(value: string): value is RoleId {
+  return Object.prototype.hasOwnProperty.call(ROLE_DEFINITIONS, value);
 }
 
 export function isPackWolfRole(roleId: RoleId): boolean {

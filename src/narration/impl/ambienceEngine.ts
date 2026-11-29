@@ -208,6 +208,9 @@ export class AmbienceEngine {
     if (this.muted) return;
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => undefined);
+    }
 
     try {
       const now = ctx.currentTime;
@@ -254,6 +257,35 @@ export class AmbienceEngine {
           osc.start(now + offset);
           osc.stop(now + offset + 0.2);
         });
+      } else if (kind === 'timer_alarm') {
+        const ringOffsets = [0, 0.55, 1.1];
+        for (const ringStart of ringOffsets) {
+          [0, 0.09, 0.18, 0.27].forEach((pulseOffset, pulseIdx) => {
+            const osc = ctx.createOscillator();
+            const overtone = ctx.createOscillator();
+            const pulseGain = ctx.createGain();
+            const startAt = now + ringStart + pulseOffset;
+            const freq = pulseIdx % 2 === 0 ? 880 : 1174.66;
+
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+            overtone.type = 'sine';
+            overtone.frequency.value = freq * 2;
+
+            pulseGain.gain.setValueAtTime(0.001, startAt);
+            pulseGain.gain.linearRampToValueAtTime(0.18, startAt + 0.015);
+            pulseGain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.085);
+
+            osc.connect(pulseGain);
+            overtone.connect(pulseGain);
+            pulseGain.connect(this.masterGain!);
+
+            osc.start(startAt);
+            overtone.start(startAt);
+            osc.stop(startAt + 0.09);
+            overtone.stop(startAt + 0.09);
+          });
+        }
       } else if (kind === 'elimination') {
         const osc = ctx.createOscillator();
         osc.type = 'sawtooth';

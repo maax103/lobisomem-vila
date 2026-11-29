@@ -1,4 +1,4 @@
-import { RotateCcw, Settings2, Trophy } from 'lucide-react';
+import { BookOpen, RotateCcw, Settings2, Trophy } from 'lucide-react';
 import type { GameState } from '../../domain/api';
 import { getRoleDefinition } from '../../domain/impl/roles';
 import type { NarrationPlaybackState } from '../../narration/api';
@@ -10,6 +10,7 @@ interface GameOverScreenProps {
   state: GameState;
   narration: NarrationPlaybackState;
   onPlayAgainSameRoster: () => void;
+  onOpenMatchCatalog?: () => void;
   onBackToSetup: () => void;
   onRepeatNarration: () => void;
   onToggleMute: () => void;
@@ -20,6 +21,7 @@ export function GameOverScreen({
   state,
   narration,
   onPlayAgainSameRoster,
+  onOpenMatchCatalog,
   onBackToSetup,
   onRepeatNarration,
   onToggleMute,
@@ -47,9 +49,22 @@ export function GameOverScreen({
 
       {/* Revelação de todos os papéis */}
       <div className="space-y-2.5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-0.5">
-          Papéis Revelados
-        </h2>
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Papéis Revelados
+          </h2>
+          {onOpenMatchCatalog && (
+            <button
+              type="button"
+              onClick={onOpenMatchCatalog}
+              data-testid="in-game-catalog-btn"
+              className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111726] px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:border-amber-400/50"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              Papéis da Partida
+            </button>
+          )}
+        </div>
         <div className="space-y-2.5">
           {state.players.map((p) => {
             const initDef = getRoleDefinition(p.initialRole);

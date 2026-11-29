@@ -27,7 +27,12 @@ export interface SavedPhotoEntry {
 
 export interface AudioPreferencesDto {
   backend: 'piper' | 'webspeech' | 'silent';
-  piperVoiceId: 'pt_BR-faber-medium' | 'pt_BR-edresson-low';
+  piperVoiceId:
+    | 'pt_BR-faber-medium'
+    | 'pt_BR-cadu-medium'
+    | 'pt_BR-jeff-medium'
+    | 'pt_BR-edresson-low'
+    | 'pt_PT-tugão-medium';
   rate: number;
   ambienceVolume: number;
   sfxEnabled: boolean;

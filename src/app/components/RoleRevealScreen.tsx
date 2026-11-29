@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Hand, ShieldAlert, Users } from 'lucide-react';
+import { BookOpen, Eye, EyeOff, Hand, ShieldAlert, Users } from 'lucide-react';
 import type { GameState } from '../../domain/api';
 import { getRoleDefinition } from '../../domain/impl/roles';
 import { AnimatedRoleArt } from './AnimatedRoleArt';
@@ -10,6 +10,7 @@ interface RoleRevealScreenProps {
   state: GameState;
   onConfirmPlayerRevealed: () => void;
   onModeratorSkipToNight: () => void;
+  onOpenMatchCatalog?: () => void;
   onCancelMatch: () => void;
 }
 
@@ -23,6 +24,7 @@ export function RoleRevealScreen({
   state,
   onConfirmPlayerRevealed,
   onModeratorSkipToNight,
+  onOpenMatchCatalog,
   onCancelMatch,
 }: RoleRevealScreenProps) {
   const [holding, setHolding] = useState(false);
@@ -50,13 +52,26 @@ export function RoleRevealScreen({
             Jogador {Math.min(state.revealIndex + 1, state.players.length)} de {state.players.length}
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={onCancelMatch}
-          className="shrink-0 whitespace-nowrap rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
-        >
-          Voltar
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {onOpenMatchCatalog && (
+            <button
+              type="button"
+              onClick={onOpenMatchCatalog}
+              data-testid="in-game-catalog-btn"
+              className="flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-700 bg-[#111726] px-3 py-2 text-xs font-semibold text-amber-300 hover:border-amber-400/50"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
+              Papéis da Partida
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onCancelMatch}
+            className="shrink-0 whitespace-nowrap rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+          >
+            Voltar
+          </button>
+        </div>
       </div>
 
       {state.config.mode === 'moderador' && (

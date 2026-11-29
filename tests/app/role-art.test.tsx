@@ -5,12 +5,12 @@ import { ROLE_IDS } from '../../src/domain/impl/roles';
 import { ROLE_ART_DATA } from '../../src/app/assets/roleArtData';
 import { AnimatedRoleArt } from '../../src/app/components/AnimatedRoleArt';
 
-describe('Artes vetorizadas e animações exclusivas dos 18 personagens', () => {
+describe('Artes vetorizadas e animações exclusivas dos 19 personagens', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('possui vetorização válida para todos os 18 papéis', () => {
+  it('possui vetorização válida para todos os 19 papéis', () => {
     expect(Object.keys(ROLE_ART_DATA).sort()).toEqual([...ROLE_IDS].sort());
 
     for (const roleId of ROLE_IDS) {
@@ -93,5 +93,15 @@ describe('Artes vetorizadas e animações exclusivas dos 18 personagens', () => 
     } finally {
       window.matchMedia = origMatchMedia;
     }
+  });
+
+  it('renderiza diretamente encaixado quando autoSpotlight é falso e suporta modo não interativo', () => {
+    const { container, unmount } = render(
+      <AnimatedRoleArt roleId="vidente_aura" size="sm" autoSpotlight={false} interactive={false} />,
+    );
+    expect(screen.queryByTestId('role-spotlight-overlay')).not.toBeInTheDocument();
+    expect(container.querySelector('button')).toBeNull();
+    expect(screen.getByTestId('role-animated-art')).toHaveAttribute('data-role-art', 'vidente_aura');
+    unmount();
   });
 });

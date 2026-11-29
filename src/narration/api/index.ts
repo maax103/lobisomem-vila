@@ -1,10 +1,12 @@
 export type {
   AmbienceMood,
+  CacheClearResult,
   DawnNarrationInput,
   NarrationMode,
   NarrationPlaybackState,
   NightCueInput,
   PiperVoiceId,
+  PiperVoiceMeta,
   SfxKind,
   SpeakOptions,
   SpeechTestResult,

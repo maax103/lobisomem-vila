@@ -276,6 +276,31 @@
   }
 }
 
+@keyframes animVidenteAuraIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes animVidenteAuraIdle {
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.03) translateY(-3px);
+  }
+}
+
 @keyframes animGuardiaoIn {
   0% {
     opacity: 0;
@@ -635,6 +660,12 @@
   animation:
     animVidenteAprendizIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both,
     animVidenteIdle 3.4s ease-in-out 0.75s infinite;
+}
+
+.role-anim-vidente_aura {
+  animation:
+    animVidenteAuraIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
+    animVidenteAuraIdle 3.3s ease-in-out 0.7s infinite;
 }
 
 .role-anim-guardiao {

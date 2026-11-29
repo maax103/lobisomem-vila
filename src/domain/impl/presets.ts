@@ -133,7 +133,7 @@ export const ROLE_PRESETS: RolePreset[] = [
       guardiao: 1,
       aldeao: 6,
     },
-    description: 'Ajuste cada um dos 18 papéis livremente acompanhando o medidor de equilíbrio.',
+    description: 'Ajuste cada um dos 19 papéis livremente acompanhando o medidor de equilíbrio.',
   },
 ];
 
@@ -259,6 +259,7 @@ export function adaptPresetToPlayerCount(presetId: PresetId, playerCount: number
     'menininha',
     'anciao',
     'vidente_aprendiz',
+    'vidente_aura',
     'lider_culto',
     'bobo_da_corte',
     'cupido',

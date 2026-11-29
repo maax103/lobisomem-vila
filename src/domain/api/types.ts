@@ -7,6 +7,7 @@ export type RoleId =
   | 'lacaio'
   | 'aldeao'
   | 'vidente'
+  | 'vidente_aura'
   | 'vidente_aprendiz'
   | 'guardiao'
   | 'bruxa'
@@ -131,6 +132,7 @@ export type NightStepType =
   | 'lobisomem_alfa'
   | 'bruxa'
   | 'vidente'
+  | 'vidente_aura'
   | 'lider_culto';
 
 export interface NightStepState {
@@ -155,6 +157,7 @@ export type PassNightActionKind =
   | 'lobisomem'
   | 'bruxa'
   | 'vidente'
+  | 'vidente_aura'
   | 'lider_culto'
   | 'menininha'
   | 'passivo';
@@ -200,6 +203,7 @@ export interface NightChoices {
   witchHeal?: boolean;
   witchPoisonTargetId?: string | null;
   seerTargetId?: string | null;
+  auraSeerTargetId?: string | null;
   cultTargetId?: string | null;
 }
 

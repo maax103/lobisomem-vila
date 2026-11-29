@@ -9,7 +9,9 @@ type RoleArtEntry = (typeof ROLE_ART_DATA)[RoleId];
 
 interface AnimatedRoleArtProps {
   roleId: RoleId;
-  size?: 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg';
+  autoSpotlight?: boolean;
+  interactive?: boolean;
   className?: string;
 }
 
@@ -92,6 +94,7 @@ function renderRoleAccentLayer(roleId: RoleId, accentColor: string) {
       );
     case 'vidente':
     case 'vidente_aprendiz':
+    case 'vidente_aura':
       return (
         <svg viewBox="0 0 200 200" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
           <circle
@@ -305,20 +308,28 @@ function renderRoleArtworkLayer(params: {
   );
 }
 
-export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: AnimatedRoleArtProps) {
+export function AnimatedRoleArt({
+  roleId,
+  size = 'lg',
+  autoSpotlight = true,
+  interactive = true,
+  className = '',
+}: AnimatedRoleArtProps) {
   const reducedMotion = prefersReducedMotion();
   const [replayKey, setReplayKey] = useState(0);
-  const [phase, setPhase] = useState<SpotlightPhase>(() => (reducedMotion ? 'docked' : 'spotlight'));
+  const [phase, setPhase] = useState<SpotlightPhase>(() =>
+    !autoSpotlight || reducedMotion ? 'docked' : 'spotlight',
+  );
   const [settledFromSpotlight, setSettledFromSpotlight] = useState(false);
   const [dockGeometry, setDockGeometry] = useState<DocumentDockGeometry | null>(null);
 
-  const slotRef = useRef<HTMLButtonElement | null>(null);
+  const slotRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const role = getRoleDefinition(roleId);
   const art = ROLE_ART_DATA[roleId];
 
-  const boxSize = size === 'lg' ? 'h-40 w-40' : 'h-28 w-28';
+  const boxSize = size === 'sm' ? 'h-16 w-16' : size === 'md' ? 'h-28 w-28' : 'h-40 w-40';
   const auraStyle: CSSProperties = {
     background: `radial-gradient(circle, ${role.accentColor}44 0%, ${role.accentColor}12 48%, transparent 74%)`,
   };
@@ -445,36 +456,63 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
       }
     : undefined;
 
-  return (
-    <>
-      <button
-        ref={slotRef}
-        type="button"
-        onClick={handleReplay}
-        data-testid="role-animated-art"
-        data-role-art={roleId}
-        aria-label={`Reproduzir animação de ${role.name}`}
-        title="Toque para rever animação"
-        className={`group relative mx-auto flex items-center justify-center rounded-3xl border border-white/10 bg-[#070B14]/85 p-2.5 shadow-inner focus:outline-none focus:ring-2 focus:ring-amber-400 ${boxSize} ${
-          phase !== 'docked' ? 'opacity-0' : 'opacity-100'
-        } ${settledFromSpotlight && phase === 'docked' ? 'role-art-settled' : ''} ${className}`}
-      >
-        {renderRoleArtworkLayer({
-          roleId,
-          art,
-          accentColor: role.accentColor,
-          auraStyle,
-          replayKey,
-          withVectorTestId: true,
-        })}
+  const containerClass = `group relative mx-auto flex items-center justify-center rounded-3xl border border-white/10 bg-[#070B14]/85 ${
+    size === 'sm' ? 'p-1.5 rounded-2xl' : 'p-2.5'
+  } shadow-inner ${boxSize} ${phase !== 'docked' ? 'opacity-0' : 'opacity-100'} ${
+    settledFromSpotlight && phase === 'docked' ? 'role-art-settled' : ''
+  } ${interactive ? 'focus:outline-none focus:ring-2 focus:ring-amber-400' : ''} ${className}`;
 
+  const artContent = (
+    <>
+      {renderRoleArtworkLayer({
+        roleId,
+        art,
+        accentColor: role.accentColor,
+        auraStyle,
+        replayKey,
+        withVectorTestId: true,
+      })}
+
+      {interactive && (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute bottom-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-slate-300 opacity-75 transition group-hover:opacity-100"
         >
           <RotateCcw className="h-3 w-3" />
         </span>
-      </button>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      {interactive ? (
+        <button
+          ref={(el) => {
+            slotRef.current = el;
+          }}
+          type="button"
+          onClick={handleReplay}
+          data-testid="role-animated-art"
+          data-role-art={roleId}
+          aria-label={`Reproduzir animação de ${role.name}`}
+          title="Toque para rever animação"
+          className={containerClass}
+        >
+          {artContent}
+        </button>
+      ) : (
+        <div
+          ref={(el) => {
+            slotRef.current = el;
+          }}
+          data-testid="role-animated-art"
+          data-role-art={roleId}
+          className={containerClass}
+        >
+          {artContent}
+        </div>
+      )}
 
       {typeof document !== 'undefined' &&
         phase === 'spotlight' &&

@@ -59,7 +59,9 @@ export function buildNightStepSpeech(input: NightCueInput): string {
     case 'bruxa':
       return 'Bruxa, acorde em segredo. Veja o destino da noite e decida se usará uma poção.';
     case 'vidente':
-      return 'Vidente, abra os olhos e escolha um jogador para revelar sua verdadeira natureza.';
+      return 'Vidente, abra os olhos e escolha um jogador para revelar exatamente qual é o papel dele.';
+    case 'vidente_aura':
+      return 'Vidente de Aura, abra os olhos e escolha um jogador para saber se ele pertence à alcateia ou é inocente.';
     case 'lider_culto':
       return 'Líder de Culto, acorde e escolha mais uma pessoa para entrar no seu culto.';
   }
@@ -85,6 +87,8 @@ export function buildNightSleepSpeech(step: NightCueInput['step']): string {
       return 'Bruxa, feche os olhos.';
     case 'vidente':
       return 'Vidente, feche os olhos.';
+    case 'vidente_aura':
+      return 'Vidente de Aura, feche os olhos.';
     case 'lider_culto':
       return 'Líder de Culto, feche os olhos.';
   }
@@ -110,7 +114,7 @@ export function buildDawnSpeech(input: DawnNarrationInput): string {
     if (revealed) {
       parts.push(`Infelizmente, a vila acordou sem ${revealed.name}. Seu papel revelado é ${revealed.roleName}.`);
     } else {
-      parts.push(`Infelizmente, a vila acordou sem ${input.victimNames[0]}. O papel permanece em segredo.`);
+      parts.push(`Infelizmente, a vila acordou sem ${input.victimNames[0]}.`);
     }
   } else if (input.revealedVictims && input.revealedVictims.length > 0) {
     parts.push(
@@ -119,9 +123,7 @@ export function buildDawnSpeech(input: DawnNarrationInput): string {
       )}.`,
     );
   } else {
-    parts.push(
-      `Uma noite trágica: a vila perdeu ${formatNameList(input.victimNames)}. Os papéis permanecem em segredo.`,
-    );
+    parts.push(`Uma noite trágica: a vila perdeu ${formatNameList(input.victimNames)}.`);
   }
 
   if (input.convertedToWolf) {
@@ -147,6 +149,10 @@ export function buildDebateWarningSpeech(): string {
   return 'Atenção, vila: restam apenas trinta segundos para fechar a discussão!';
 }
 
+export function buildDebateTimeUpSpeech(): string {
+  return 'Tempo esgotado! Encerrem o debate e preparem a votação da vila.';
+}
+
 export function buildVoteEliminationSpeech(input: VoteNarrationInput): string {
   if (!input.eliminatedName) {
     return 'A votação terminou sem consenso. Ninguém foi eliminado hoje.';
@@ -154,7 +160,7 @@ export function buildVoteEliminationSpeech(input: VoteNarrationInput): string {
   if (input.roleName) {
     return `A vila decidiu eliminar ${input.eliminatedName}. Seu papel revelado é ${input.roleName}.`;
   }
-  return `A vila decidiu eliminar ${input.eliminatedName}. O papel permanece em segredo.`;
+  return `A vila decidiu eliminar ${input.eliminatedName}.`;
 }
 
 export function buildVictorySpeech(input: VictoryNarrationInput): string {
