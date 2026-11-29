@@ -68,6 +68,7 @@ describe('Fluxo completo da interface mobile-first', () => {
     const candidates = screen.getAllByTestId(/^vote-candidate-/);
     await user.click(candidates[0]!);
     await user.click(screen.getByTestId('confirm-vote-eliminate-btn'));
+    expect(screen.getByTestId('narrator-caption')).toHaveTextContent(/permanece em segredo/i);
 
     if (screen.queryByText('Último Tiro do Caçador')) {
       const hunterTargets = screen.getAllByTestId(/^hunter-target-/);
@@ -77,7 +78,6 @@ describe('Fluxo completo da interface mobile-first', () => {
 
     expect(screen.getByText(/Noite 2 na Vila/i)).toBeInTheDocument();
     expect(screen.getByTestId('voted-summary-badge')).toHaveTextContent(/papel em segredo/i);
-    expect(screen.getByTestId('narrator-caption')).toHaveTextContent(/permanece em segredo/i);
   });
 
   it('permite habilitar a opção para revelar o papel de quem for eliminado no voto', async () => {
@@ -117,6 +117,7 @@ describe('Fluxo completo da interface mobile-first', () => {
 
     await user.click(screen.getAllByTestId(/^vote-candidate-/)[0]!);
     await user.click(screen.getByTestId('confirm-vote-eliminate-btn'));
+    expect(screen.getByTestId('narrator-caption')).toHaveTextContent(/Seu papel revelado é/i);
 
     if (screen.queryByText('Último Tiro do Caçador')) {
       await user.click(screen.getAllByTestId(/^hunter-target-/)[0]!);
@@ -125,7 +126,6 @@ describe('Fluxo completo da interface mobile-first', () => {
 
     expect(screen.getByText('A Vila Dorme')).toBeInTheDocument();
     expect(screen.getByTestId('voted-summary-badge')).not.toHaveTextContent(/papel em segredo/i);
-    expect(screen.getByTestId('narrator-caption')).toHaveTextContent(/Seu papel revelado é/i);
   });
 
   it('inicia com 10 jogadores, permite trocar avatar e preset e joga uma noite e dia no modo moderador', async () => {

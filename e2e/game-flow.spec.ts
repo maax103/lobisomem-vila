@@ -192,7 +192,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
 
       const artBtn = page.getByTestId('role-animated-art');
       await expect(artBtn).toBeVisible();
-      const artSvg = artBtn.locator('svg').last();
+      const artSvg = artBtn.getByTestId('role-vector-svg');
       await expect(artSvg.locator('path').first()).toBeVisible();
       const artBox = await artSvg.boundingBox();
       expect(artBox).not.toBeNull();
@@ -226,6 +226,8 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
 
     await page.locator('[data-testid^="vote-candidate-"]').first().click();
     await page.getByTestId('confirm-vote-eliminate-btn').click();
+    await expect(page.getByTestId('narrator-caption')).toContainText('permanece em segredo');
+    await expect(page.getByTestId('narrator-caption')).not.toContainText('papel revelado');
 
     if (await page.getByText('Último Tiro do Caçador').isVisible()) {
       await page.locator('[data-testid^="hunter-target-"]').first().click();
@@ -234,8 +236,6 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
 
     await expect(page.getByRole('heading', { name: 'Noite 2 na Vila' })).toBeVisible();
     await expect(page.getByTestId('voted-summary-badge')).toContainText('papel em segredo');
-    await expect(page.getByTestId('narrator-caption')).toContainText('permanece em segredo');
-    await expect(page.getByTestId('narrator-caption')).not.toContainText('papel revelado');
     expect(pageErrors).toEqual([]);
     expect(failedResponses).toEqual([]);
   });

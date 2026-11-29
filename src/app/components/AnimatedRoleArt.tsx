@@ -250,6 +250,7 @@ export function AnimatedRoleArt({ roleId, size = 'lg', className = '' }: Animate
 
         <svg
           viewBox={art.viewBox}
+          data-testid="role-vector-svg"
           className="relative z-10 h-full w-full overflow-visible"
           style={{ filter: `drop-shadow(0 0 10px ${role.accentColor}55)` }}
           role="img"
