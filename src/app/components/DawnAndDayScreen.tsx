@@ -67,6 +67,7 @@ function HunterRevengeView({
               key={p.id}
               type="button"
               onClick={() => setHunterTargetId(p.id)}
+              data-testid={`hunter-target-${p.id}`}
               className={`flex items-center gap-2.5 rounded-2xl border p-2.5 text-left ${
                 hunterTargetId === p.id
                   ? 'border-rose-400 bg-rose-500/20'
@@ -89,6 +90,7 @@ function HunterRevengeView({
         type="button"
         disabled={!hunterTargetId}
         onClick={() => hunterTargetId && onSubmitHunterShot(hunterTargetId)}
+        data-testid="confirm-hunter-shot-btn"
         className="w-full min-h-14 rounded-2xl bg-rose-500 px-4 text-sm font-extrabold text-white disabled:opacity-40"
       >
         Disparar Último Tiro
@@ -299,6 +301,14 @@ function DayVoteView({
           <h1 className="mt-0.5 text-xl font-black text-white">Votação da Vila</h1>
           <p className="mt-1 text-xs text-slate-400 leading-relaxed">
             Escolha quem será eliminado pela roda ou pule a votação caso haja empate/acordo.
+          </p>
+          <p
+            className="mt-2 rounded-xl border border-slate-700/80 bg-[#080B13] px-3 py-1.5 text-[11px] font-semibold text-slate-300"
+            data-testid="vote-reveal-rule-badge"
+          >
+            {state.config.revealVotedRole
+              ? 'Regra da mesa: o papel de quem for votado será revelado.'
+              : 'Regra da mesa: o papel de quem for votado permanece em segredo.'}
           </p>
 
           <div className="mt-3.5 grid grid-cols-2 gap-1.5 rounded-xl bg-[#080B13] p-1">

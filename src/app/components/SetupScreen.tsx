@@ -44,6 +44,7 @@ interface SetupScreenProps {
   deck: RoleDeck;
   mode: GameMode;
   debateSeconds: number;
+  revealVotedRole: boolean;
   narration: NarrationPlaybackState;
   onAddPlayer: (name: string, avatar: PlayerAvatar) => void;
   onUpdatePlayerName: (playerId: string, name: string) => void;
@@ -58,6 +59,7 @@ interface SetupScreenProps {
   onAutoAdaptDeck: () => void;
   onChangeMode: (mode: GameMode) => void;
   onChangeDebateSeconds: (seconds: number) => void;
+  onToggleRevealVotedRole: (enabled: boolean) => void;
   onChangeBackend: (backend: TtsBackend) => void;
   onChangePiperVoice: (voiceId: PiperVoiceId) => void;
   onDownloadPiperVoice: (voiceId: PiperVoiceId) => void;
@@ -88,6 +90,7 @@ export function SetupScreen(props: SetupScreenProps) {
     deck,
     mode,
     debateSeconds,
+    revealVotedRole,
     narration,
     onAddPlayer,
     onUpdatePlayerName,
@@ -102,6 +105,7 @@ export function SetupScreen(props: SetupScreenProps) {
     onAutoAdaptDeck,
     onChangeMode,
     onChangeDebateSeconds,
+    onToggleRevealVotedRole,
     onChangeBackend,
     onChangePiperVoice,
     onDownloadPiperVoice,
@@ -606,7 +610,7 @@ export function SetupScreen(props: SetupScreenProps) {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-300 leading-relaxed">
-                    Todos ficam de olhos abertos. À noite, 1 celular passa na ordem dos jogadores para cada pessoa registrar seu comando em segredo e, no fim, o narrador de IA explica o que aconteceu.
+                    Todos ficam de olhos abertos. Na 1ª noite, 1 celular passa em ordem para cada jogador revelar sua carta e já agir em segredo; no amanhecer, o narrador explica tudo.
                   </p>
                 </button>
                 <button
@@ -664,6 +668,24 @@ export function SetupScreen(props: SetupScreenProps) {
                   ))}
                 </div>
               </div>
+
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-[#080B13] px-3.5 py-3 text-left">
+                <div className="min-w-0">
+                  <span className="block text-xs font-bold text-white">
+                    Revelar papel de quem for votado
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-400 leading-relaxed">
+                    Desligado por padrão: mantém em segredo o papel de quem for eliminado na votação do dia.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={revealVotedRole}
+                  onChange={(e) => onToggleRevealVotedRole(e.target.checked)}
+                  data-testid="toggle-reveal-voted-role"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-amber-400"
+                />
+              </label>
             </div>
 
             {/* Motor de Fala Local */}

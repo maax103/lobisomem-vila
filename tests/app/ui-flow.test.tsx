@@ -8,7 +8,7 @@ describe('Fluxo completo da interface mobile-first', () => {
     window.localStorage.clear();
   });
 
-  it('exibe modo padrão passar o celular, mostra descrição completa das cartas e roda turno por jogador sem fechar os olhos', async () => {
+  it('exibe modo padrão passar o celular, une revelação à 1ª noite e mantém votado secreto por padrão', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -26,23 +26,22 @@ describe('Fluxo completo da interface mobile-first', () => {
       expect(summary.className).not.toContain('truncate');
     }
 
-    // Inicia partida no modo padrão Passar o Celular
+    // Na aba Voz & Mesa, a revelação de quem for votado começa desligada por padrão
+    await user.click(screen.getByRole('button', { name: /Voz & Mesa/i }));
+    expect(screen.getByTestId('toggle-reveal-voted-role')).not.toBeChecked();
+
+    // Inicia partida no modo padrão Passar o Celular: pula revelação separada e cai direto na Noite 1
     await user.click(screen.getByTestId('start-match-btn'));
-    expect(screen.getByText(/Distribuição Secreta/i)).toBeInTheDocument();
-
-    // Revela as 10 cartas
-    for (let i = 0; i < 10; i++) {
-      await user.click(screen.getByTestId('confirm-reveal-next-btn'));
-    }
-
+    expect(screen.queryByText(/Distribuição Secreta/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Noite 1 na Vila/i)).toBeInTheDocument();
     await user.click(screen.getByTestId('begin-night-steps-btn'));
 
-    // Percorre todos os 10 turnos em ordem na roda até o amanhecer
+    // Percorre todos os 10 turnos em ordem: cada jogador vê a carta completa E age na mesma tela
     let guard = 0;
     while (screen.queryByText('Amanhecer na Vila') === null && guard < 15) {
       guard++;
       await user.click(screen.getByTestId('unlock-pass-turn-btn'));
+      expect(screen.getByTestId('first-night-role-card')).toBeInTheDocument();
 
       const actionKind = screen.getByTestId('pass-turn-action-kind').getAttribute('data-action');
       if (
@@ -64,8 +63,69 @@ describe('Fluxo completo da interface mobile-first', () => {
     expect(screen.getByText('Amanhecer na Vila')).toBeInTheDocument();
     await user.click(screen.getByTestId('open-debate-btn'));
     await user.click(screen.getByTestId('go-to-vote-btn'));
-    await user.click(screen.getByTestId('skip-vote-btn'));
+    expect(screen.getByTestId('vote-reveal-rule-badge')).toHaveTextContent(/permanece em segredo/i);
+
+    const candidates = screen.getAllByTestId(/^vote-candidate-/);
+    await user.click(candidates[0]!);
+    await user.click(screen.getByTestId('confirm-vote-eliminate-btn'));
+
+    if (screen.queryByText('Último Tiro do Caçador')) {
+      const hunterTargets = screen.getAllByTestId(/^hunter-target-/);
+      await user.click(hunterTargets[0]!);
+      await user.click(screen.getByTestId('confirm-hunter-shot-btn'));
+    }
+
     expect(screen.getByText(/Noite 2 na Vila/i)).toBeInTheDocument();
+    expect(screen.getByTestId('voted-summary-badge')).toHaveTextContent(/papel em segredo/i);
+    expect(screen.getByTestId('narrator-caption')).toHaveTextContent(/permanece em segredo/i);
+  });
+
+  it('permite habilitar a opção para revelar o papel de quem for eliminado no voto', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /Voz & Mesa/i }));
+    const toggle = screen.getByTestId('toggle-reveal-voted-role');
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: /Modo Moderador/i }));
+    await user.click(screen.getByTestId('start-match-btn'));
+    await user.click(screen.getByRole('button', { name: /Ir direto p\/ Noite 1/i }));
+    await user.click(screen.getByTestId('begin-night-steps-btn'));
+
+    let guard = 0;
+    while (screen.queryByText('Amanhecer na Vila') === null && guard < 10) {
+      guard++;
+      const stepTitle = screen.getByTestId('night-step-title').textContent ?? '';
+      if (stepTitle.includes('Guardião') || stepTitle.includes('Alcateia')) {
+        await user.click(screen.getAllByTestId(/night-target-/)[0]!);
+        await user.click(screen.getByTestId('confirm-night-step-btn'));
+      } else if (stepTitle.includes('Vidente')) {
+        await user.click(screen.getAllByTestId(/night-target-/)[1]!);
+        await user.click(screen.getByTestId('seer-reveal-btn'));
+        await user.click(screen.getByTestId('confirm-night-step-btn'));
+      } else {
+        await user.click(screen.getByTestId('confirm-night-step-btn'));
+      }
+    }
+
+    await user.click(screen.getByTestId('open-debate-btn'));
+    await user.click(screen.getByTestId('go-to-vote-btn'));
+    expect(screen.getByTestId('vote-reveal-rule-badge')).toHaveTextContent(/será revelado/i);
+
+    await user.click(screen.getAllByTestId(/^vote-candidate-/)[0]!);
+    await user.click(screen.getByTestId('confirm-vote-eliminate-btn'));
+
+    if (screen.queryByText('Último Tiro do Caçador')) {
+      await user.click(screen.getAllByTestId(/^hunter-target-/)[0]!);
+      await user.click(screen.getByTestId('confirm-hunter-shot-btn'));
+    }
+
+    expect(screen.getByText('A Vila Dorme')).toBeInTheDocument();
+    expect(screen.getByTestId('voted-summary-badge')).not.toHaveTextContent(/papel em segredo/i);
+    expect(screen.getByTestId('narrator-caption')).toHaveTextContent(/Seu papel revelado é/i);
   });
 
   it('inicia com 10 jogadores, permite trocar avatar e preset e joga uma noite e dia no modo moderador', async () => {

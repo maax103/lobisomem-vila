@@ -20,10 +20,17 @@ interface NightScreenProps {
   onStartNight: () => void;
   onSubmitNightStep: (submission: NightStepSubmission) => void;
   onSubmitPassNightTurn: (submission: PassNightTurnSubmission) => void;
+  onCancelMatch?: () => void;
   onRepeatNarration: () => void;
   onToggleMute: () => void;
   onCycleRate: () => void;
 }
+
+const FACTION_CARD_STYLE = {
+  alcateia: 'border-rose-500/50 bg-rose-950/30 text-rose-200',
+  vila: 'border-emerald-500/50 bg-emerald-950/30 text-emerald-200',
+  neutro: 'border-amber-500/50 bg-amber-950/30 text-amber-200',
+} as const;
 
 function isWolfPlayer(p: PlayerState): boolean {
   return isPackWolfRole(p.currentRole) || p.wolfInfected;
@@ -413,9 +420,11 @@ function PassNightTurnContent({
   const [seerCheckedId, setSeerCheckedId] = useState<string | null>(null);
   const [spyResult, setSpyResult] = useState<{ suspectIds: string[]; caught: boolean } | null>(null);
   const [decoyTargetId, setDecoyTargetId] = useState<string | null>(null);
+  const [showRoleCard, setShowRoleCard] = useState(false);
 
   const player = state.players.find((p) => p.id === turn.playerId);
   const role = getRoleDefinition(turn.roleId);
+  const isFirstNight = state.round === 1;
   const isLastTurn = state.passTurnIndex + 1 >= state.passTurnQueue.length;
 
   if (!player) return null;
@@ -438,7 +447,9 @@ function PassNightTurnContent({
           </div>
 
           <p className="text-xs text-slate-400 leading-relaxed">
-            Todos podem continuar de olhos abertos na roda; apenas {player.name} deve olhar para a tela agora.
+            {isFirstNight
+              ? `Todos ficam de olhos abertos — apenas ${player.name} olha a tela para descobrir sua carta secreta e fazer sua primeira ação.`
+              : `Todos podem continuar de olhos abertos na roda; apenas ${player.name} deve olhar para a tela agora.`}
           </p>
 
           <button
@@ -448,7 +459,9 @@ function PassNightTurnContent({
             className="flex w-full min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-extrabold text-slate-950 hover:bg-amber-300"
           >
             <Eye className="h-4 w-4 shrink-0" />
-            Sou {player.name} — Ver meu comando
+            {isFirstNight
+              ? `Sou ${player.name} — Revelar carta e agir`
+              : `Sou ${player.name} — Ver meu comando`}
           </button>
         </div>
       </div>
@@ -513,25 +526,79 @@ function PassNightTurnContent({
   return (
     <>
       <div className="my-4 flex-1 space-y-4">
-        {/* Cabeçalho secreto do papel e instrução */}
-        <div className="rounded-2xl border border-slate-800 bg-[#0D121F] p-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200"
-              data-testid="pass-turn-role-title"
-            >
-              {role.emoji} {role.name}
-            </span>
-            <span
-              className="text-[11px] font-semibold text-slate-400"
-              data-testid="pass-turn-action-kind"
-              data-action={turn.actionKind}
-            >
-              {turn.title}
-            </span>
+        {/* Carta completa na 1ª noite (ou resumo + expandir nas seguintes) */}
+        {isFirstNight ? (
+          <div
+            className={`rounded-2xl border p-4 space-y-2.5 ${FACTION_CARD_STYLE[role.faction]}`}
+            data-testid="first-night-role-card"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-3xl shrink-0">{role.emoji}</span>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">
+                    {role.faction === 'alcateia'
+                      ? 'Sua função • Alcateia'
+                      : role.faction === 'vila'
+                        ? 'Sua função • Aldeia'
+                        : 'Sua função • Papel Neutro'}
+                  </p>
+                  <h2
+                    className="text-lg font-black text-white leading-tight"
+                    data-testid="pass-turn-role-title"
+                  >
+                    {role.name}
+                  </h2>
+                </div>
+              </div>
+              <span
+                className="rounded-lg bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-slate-200 shrink-0"
+                data-testid="pass-turn-action-kind"
+                data-action={turn.actionKind}
+              >
+                1ª Ação
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed opacity-95">{role.shortSummary}</p>
+            <p className="rounded-xl bg-black/30 px-3 py-2 text-[11px] leading-relaxed">
+              <strong>Comando agora:</strong> {turn.subtitle}
+            </p>
           </div>
-          <p className="text-xs text-slate-200 leading-relaxed">{turn.subtitle}</p>
-        </div>
+        ) : (
+          <div className="rounded-2xl border border-slate-800 bg-[#0D121F] p-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200"
+                data-testid="pass-turn-role-title"
+              >
+                {role.emoji} {role.name}
+              </span>
+              <span
+                className="text-[11px] font-semibold text-slate-400"
+                data-testid="pass-turn-action-kind"
+                data-action={turn.actionKind}
+              >
+                {turn.title}
+              </span>
+            </div>
+            <p className="text-xs text-slate-200 leading-relaxed">{turn.subtitle}</p>
+            <button
+              type="button"
+              onClick={() => setShowRoleCard((v) => !v)}
+              className="text-[11px] font-semibold text-amber-300 underline"
+            >
+              {showRoleCard ? 'Ocultar descrição da carta' : 'Ver descrição da carta'}
+            </button>
+            {showRoleCard && (
+              <div className="rounded-xl bg-[#080B13] p-3 text-xs text-slate-300 leading-relaxed space-y-1">
+                <p>{role.shortSummary}</p>
+                <p className="text-[11px] text-slate-400">
+                  <strong>À noite:</strong> {role.nightInstruction}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Avisos privados (conversão, promoção da aprendiz, escudo do ancião) */}
         {turn.privateNotices && turn.privateNotices.length > 0 && (
@@ -883,22 +950,41 @@ export function NightScreen({
   onStartNight,
   onSubmitNightStep,
   onSubmitPassNightTurn,
+  onCancelMatch,
   onRepeatNarration,
   onToggleMute,
   onCycleRate,
 }: NightScreenProps) {
   const alivePlayers = getAlivePlayers(state);
   const isPassPhoneMode = state.config.mode === 'passar_celular';
+  const lynchedPlayer = state.lastLynchedPlayerId
+    ? state.players.find((p) => p.id === state.lastLynchedPlayerId)
+    : undefined;
+  const lynchedRole = lynchedPlayer ? getRoleDefinition(lynchedPlayer.currentRole) : undefined;
 
   if (state.phase === 'night_intro') {
     return (
       <div className="flex min-h-dvh flex-col justify-between gap-4 bg-[#05070D] px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <NarratorBar
-          narration={narration}
-          onRepeat={onRepeatNarration}
-          onToggleMute={onToggleMute}
-          onCycleRate={onCycleRate}
-        />
+        <div className="space-y-3">
+          <NarratorBar
+            narration={narration}
+            onRepeat={onRepeatNarration}
+            onToggleMute={onToggleMute}
+            onCycleRate={onCycleRate}
+          />
+          {isPassPhoneMode && state.round === 1 && onCancelMatch && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onCancelMatch}
+                data-testid="night-back-setup-btn"
+                className="rounded-xl border border-slate-700 bg-[#0D121F] px-3.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-500"
+              >
+                Voltar
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className="my-6 flex flex-1 flex-col items-center justify-center text-center">
           <div className="flex h-24 w-24 items-center justify-center rounded-full border border-indigo-400/30 bg-indigo-950/40 shadow-[0_0_50px_rgba(99,102,241,0.2)]">
@@ -916,9 +1002,23 @@ export function NightScreen({
           </h1>
           <p className="mt-3 max-w-xs text-sm text-slate-400 leading-relaxed">
             {isPassPhoneMode
-              ? 'Olhos abertos! Passem 1 celular na ordem da roda. Cada jogador faz seu comando em segredo e, no amanhecer, o narrador de IA explica o que aconteceu.'
+              ? state.round === 1
+                ? 'Olhos abertos! Passem 1 celular na ordem da roda: cada pessoa descobre sua carta secreta e já faz a primeira ação no mesmo turno.'
+                : 'Olhos abertos! Passem 1 celular na ordem da roda. Cada jogador faz seu comando em segredo e, no amanhecer, o narrador de IA explica o que aconteceu.'
               : 'Peça para todos fecharem os olhos e colocarem as mãos sobre os joelhos ou mesa antes de iniciar as chamadas.'}
           </p>
+
+          {state.round > 1 && lynchedPlayer && lynchedRole && (
+            <div
+              className="mt-4 rounded-2xl border border-slate-800 bg-[#0D121F] px-4 py-2.5 text-xs text-slate-200"
+              data-testid="voted-summary-badge"
+            >
+              Eliminado na votação: <strong>{lynchedPlayer.name}</strong>{' '}
+              {state.config.revealVotedRole
+                ? `(${lynchedRole.emoji} ${lynchedRole.name})`
+                : '— papel em segredo'}
+            </div>
+          )}
 
           {isPassPhoneMode && (
             <div className="mt-5 flex max-w-sm flex-wrap justify-center gap-1.5">
@@ -941,7 +1041,9 @@ export function NightScreen({
           className="w-full min-h-14 rounded-2xl bg-amber-400 px-5 text-base font-extrabold text-slate-950 shadow-lg hover:bg-amber-300"
         >
           {isPassPhoneMode
-            ? `Iniciar Turnos da Noite ${state.round}`
+            ? state.round === 1
+              ? 'Iniciar Revelação e Noite 1'
+              : `Iniciar Turnos da Noite ${state.round}`
             : `Iniciar Noite ${state.round}`}
         </button>
       </div>

@@ -6,6 +6,7 @@ import {
   buildNightStepSpeech,
   buildPassTurnSpeech,
   buildVictorySpeech,
+  buildVoteEliminationSpeech,
 } from '../../src/narration/impl/scriptBuilder';
 import { AmbienceEngine } from '../../src/narration/impl/ambienceEngine';
 import { PiperTtsAdapter } from '../../src/narration/impl/piperAdapter';
@@ -36,13 +37,24 @@ describe('Roteiros PT-BR e controlador do Narrador', () => {
 
     const openNight1 = buildNightIntroSpeech(1, 'passar_celular');
     expect(openNight1).toContain('Ninguém precisa fechar os olhos');
-    expect(openNight1).toContain('ordem da roda');
+    expect(openNight1).toContain('descobrir sua carta');
+    expect(openNight1).toContain('primeira ação');
 
     const openNight2 = buildNightIntroSpeech(2, 'passar_celular');
     expect(openNight2).toContain('olhos abertos');
 
     expect(buildPassTurnSpeech('Ana', true)).toContain('passe o celular para Ana');
     expect(buildPassTurnSpeech('Bruno', false)).toBe('Passe o celular para Bruno.');
+
+    const secretVoteSpeech = buildVoteEliminationSpeech({ eliminatedName: 'Ana' });
+    expect(secretVoteSpeech).toContain('permanece em segredo');
+    expect(secretVoteSpeech).not.toContain('papel revelado');
+
+    const revealedVoteSpeech = buildVoteEliminationSpeech({
+      eliminatedName: 'Ana',
+      roleName: 'Lobisomem',
+    });
+    expect(revealedVoteSpeech).toContain('Lobisomem');
 
     const openDawn = buildDawnSpeech({
       round: 1,

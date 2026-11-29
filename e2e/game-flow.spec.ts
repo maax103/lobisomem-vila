@@ -129,12 +129,17 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     await page.locator('[data-testid^="vote-candidate-"]').first().click();
     await page.getByTestId('confirm-vote-eliminate-btn').click();
 
+    if (await page.getByText('Último Tiro do Caçador').isVisible()) {
+      await page.locator('[data-testid^="hunter-target-"]').first().click();
+      await page.getByTestId('confirm-hunter-shot-btn').click();
+    }
+
     await expect(page.getByText('A Vila Dorme')).toBeVisible();
     expect(pageErrors).toEqual([]);
     expect(failedResponses).toEqual([]);
   });
 
-  test('modo padrão Passar o Celular (Olhos Abertos) executa turnos na ordem dos jogadores e o narrador resume o amanhecer', async ({
+  test('modo padrão Passar o Celular (Olhos Abertos) une revelação à 1ª noite e oculta função do votado por padrão', async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -154,18 +159,15 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
       'Passar o Celular (Olhos Abertos)',
     );
 
-    // Ativa Só Texto para áudio determinístico no CI mantendo o modo padrão selecionado
+    // Ativa Só Texto e verifica que revelar papel do votado começa desmarcado
     await page.getByRole('button', { name: /Voz & Mesa/i }).click();
     await page.getByRole('button', { name: 'Só Texto' }).click();
     await expect(page.getByTestId('mode-passar-celular-btn')).toContainText('Padrão');
+    await expect(page.getByTestId('toggle-reveal-voted-role')).not.toBeChecked();
 
+    // Ao iniciar partida, vai direto para a Noite 1 (sem etapa separada de só revelar cartas)
     await page.getByTestId('start-match-btn').click();
-    await expect(page.getByText('Distribuição Secreta')).toBeVisible();
-
-    for (let i = 0; i < 10; i++) {
-      await page.getByTestId('confirm-reveal-next-btn').click();
-    }
-
+    await expect(page.getByText('Distribuição Secreta')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Noite 1 na Vila' })).toBeVisible();
     await expect(page.getByTestId('narrator-caption')).toContainText('Ninguém precisa fechar os olhos');
     await page.getByTestId('begin-night-steps-btn').click();
@@ -186,6 +188,7 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
     for (const expectedName of expectedOrder) {
       await expect(page.getByTestId('pass-turn-player-name')).toHaveText(expectedName);
       await page.getByTestId('unlock-pass-turn-btn').click();
+      await expect(page.getByTestId('first-night-role-card')).toBeVisible();
 
       const actionKind = await page
         .getByTestId('pass-turn-action-kind')
@@ -211,9 +214,20 @@ test.describe('Lobisomem da Vila — Fluxo completo E2E', () => {
 
     await page.getByTestId('open-debate-btn').click();
     await page.getByTestId('go-to-vote-btn').click();
-    await page.getByTestId('skip-vote-btn').click();
+    await expect(page.getByTestId('vote-reveal-rule-badge')).toContainText('permanece em segredo');
+
+    await page.locator('[data-testid^="vote-candidate-"]').first().click();
+    await page.getByTestId('confirm-vote-eliminate-btn').click();
+
+    if (await page.getByText('Último Tiro do Caçador').isVisible()) {
+      await page.locator('[data-testid^="hunter-target-"]').first().click();
+      await page.getByTestId('confirm-hunter-shot-btn').click();
+    }
 
     await expect(page.getByRole('heading', { name: 'Noite 2 na Vila' })).toBeVisible();
+    await expect(page.getByTestId('voted-summary-badge')).toContainText('papel em segredo');
+    await expect(page.getByTestId('narrator-caption')).toContainText('permanece em segredo');
+    await expect(page.getByTestId('narrator-caption')).not.toContainText('papel revelado');
     expect(pageErrors).toEqual([]);
     expect(failedResponses).toEqual([]);
   });

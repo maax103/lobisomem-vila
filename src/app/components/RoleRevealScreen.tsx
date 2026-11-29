@@ -6,7 +6,7 @@ import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
 interface RoleRevealScreenProps {
   state: GameState;
-  onConfirmPlayerRevealed: (options?: { cupidPair?: [string, string] }) => void;
+  onConfirmPlayerRevealed: () => void;
   onModeratorSkipToNight: () => void;
   onCancelMatch: () => void;
 }
@@ -26,39 +26,15 @@ export function RoleRevealScreen({
   const [holding, setHolding] = useState(false);
   const [toggledOpen, setToggledOpen] = useState(false);
   const [showModOverview, setShowModOverview] = useState(false);
-  const [cupidTargets, setCupidTargets] = useState<string[]>([]);
 
   const player = state.players[state.revealIndex] ?? state.players[0]!;
   const role = getRoleDefinition(player.currentRole);
   const isVisible = holding || toggledOpen;
-  const needsCupidChoice =
-    state.config.mode === 'passar_celular' &&
-    player.currentRole === 'cupido' &&
-    !state.players.some((p) => p.isLover);
-  const partialCupidSelection = needsCupidChoice && cupidTargets.length === 1;
-
-  function toggleCupidTarget(targetId: string) {
-    setCupidTargets((prev) => {
-      if (prev.includes(targetId)) {
-        return prev.filter((id) => id !== targetId);
-      }
-      if (prev.length >= 2) {
-        return [prev[1]!, targetId];
-      }
-      return [...prev, targetId];
-    });
-  }
 
   function handleNext() {
-    if (partialCupidSelection) return;
-    const options =
-      needsCupidChoice && cupidTargets.length === 2
-        ? { cupidPair: [cupidTargets[0]!, cupidTargets[1]!] as [string, string] }
-        : undefined;
     setHolding(false);
     setToggledOpen(false);
-    setCupidTargets([]);
-    onConfirmPlayerRevealed(options);
+    onConfirmPlayerRevealed();
   }
 
   return (
@@ -136,11 +112,6 @@ export function RoleRevealScreen({
             <h2 className="text-2xl font-black text-white" data-testid="reveal-player-name">
               {player.name}
             </h2>
-            {state.config.mode === 'passar_celular' && (
-              <p className="mt-1 text-[11px] text-amber-300/90">
-                Modo Olhos Abertos — ninguém precisa fechar os olhos, só proteja a tela.
-              </p>
-            )}
           </div>
 
           {!isVisible ? (
@@ -193,45 +164,6 @@ export function RoleRevealScreen({
                 <strong>À noite:</strong> {role.nightInstruction}
               </p>
 
-              {needsCupidChoice && (
-                <div className="mt-4 rounded-xl border border-pink-400/40 bg-black/35 p-3 text-left space-y-2.5">
-                  <p className="text-xs font-bold text-pink-200">
-                    💘 Escolha agora os 2 Amantes da partida
-                  </p>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
-                    Assim ambos já descobrem o romance logo no primeiro turno da noite.
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
-                    {state.players
-                      .filter((p) => p.alive)
-                      .map((candidate) => {
-                        const selected = cupidTargets.includes(candidate.id);
-                        return (
-                          <button
-                            key={candidate.id}
-                            type="button"
-                            onClick={() => toggleCupidTarget(candidate.id)}
-                            data-testid={`reveal-cupid-target-${candidate.id}`}
-                            className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs transition ${
-                              selected
-                                ? 'border-pink-400 bg-pink-500/25 text-white'
-                                : 'border-slate-700 bg-[#080B13]/90 text-slate-200'
-                            }`}
-                          >
-                            <PlayerAvatarBadge
-                              avatar={candidate.avatar}
-                              name={candidate.name}
-                              size="xs"
-                              selected={selected}
-                            />
-                            <span className="truncate font-semibold">{candidate.name}</span>
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
-
               {toggledOpen && (
                 <button
                   type="button"
@@ -246,24 +178,16 @@ export function RoleRevealScreen({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        {partialCupidSelection && (
-          <p className="text-center text-xs text-pink-300">
-            Selecione o 2º Amante ou toque novamente para limpar a escolha do Cupido.
-          </p>
-        )}
-        <button
-          type="button"
-          disabled={partialCupidSelection}
-          onClick={handleNext}
-          data-testid="confirm-reveal-next-btn"
-          className="w-full min-h-14 rounded-2xl border border-slate-700 bg-[#111726] px-5 py-3.5 text-sm font-bold leading-snug text-white hover:border-amber-400 disabled:opacity-40"
-        >
-          {state.revealIndex + 1 >= state.players.length
-            ? 'Todos viram! Começar Noite 1'
-            : 'Já memorizei • Passar para o próximo'}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={handleNext}
+        data-testid="confirm-reveal-next-btn"
+        className="w-full min-h-14 rounded-2xl border border-slate-700 bg-[#111726] px-5 py-3.5 text-sm font-bold leading-snug text-white hover:border-amber-400"
+      >
+        {state.revealIndex + 1 >= state.players.length
+          ? 'Todos viram! Começar Noite 1'
+          : 'Já memorizei • Passar para o próximo'}
+      </button>
     </div>
   );
 }

@@ -250,27 +250,24 @@ describe('Motor de regras do Lobisomem (18 papéis)', () => {
     expect(getAlivePlayers(soloState)).toHaveLength(2);
   });
 
-  it('no modo passar_celular percorre os vivos em ordem, desempata voto pelo Alfa e avisa convertido/aprendiz', () => {
+  it('no modo passar_celular entra direto na Noite 1, une revelação e primeira ação e avisa convertido/aprendiz', () => {
     let state = createDeterministicState(
       ['cupido', 'lobisomem', 'aldeao', 'lobisomem_alfa', 'vidente_aprendiz', 'aldeao', 'aldeao', 'aldeao'],
       'passar_celular',
     );
 
-    // Cupido escolhe p3 e p5 durante o reveal e o restante confirma
-    state = markRoleRevealed(state, { cupidPair: ['p3', 'p5'] });
-    for (let i = 1; i < 8; i++) {
-      state = markRoleRevealed(state);
-    }
+    // Não existe rodada separada de revelação; entra direto em night_intro e revealVotedRole é false por padrão
     expect(state.phase).toBe('night_intro');
+    expect(state.config.revealVotedRole).toBe(false);
 
     // Inicia Noite 1: passa em ordem exata dos 8 jogadores
     state = startNight(state);
     expect(state.passTurnQueue).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8']);
 
-    // p1 (Cupido): já ligou amantes no reveal, cai no turno passivo sem erro
+    // p1 (Cupido): faz a primeira ação (unir p3 e p5) no mesmo turno inicial
     expect(state.currentPassTurn?.playerId).toBe('p1');
-    expect(state.currentPassTurn?.actionKind).toBe('passivo');
-    state = submitPassNightTurn(state, { decoyTargetId: 'p2' });
+    expect(state.currentPassTurn?.actionKind).toBe('cupido');
+    state = submitPassNightTurn(state, { targetIds: ['p3', 'p5'] });
 
     // p2 (Lobisomem): vota em p6
     expect(state.currentPassTurn?.playerId).toBe('p2');

@@ -20,7 +20,7 @@ export function buildNarratorTestPhrase(): string {
 export function buildNightIntroSpeech(round: number, mode?: NarrationMode): string {
   if (mode === 'passar_celular') {
     if (round === 1) {
-      return 'Cai a primeira noite na vila. Ninguém precisa fechar os olhos! Passem o celular na ordem da roda para cada jogador registrar seu turno em segredo.';
+      return 'Cai a primeira noite na vila. Ninguém precisa fechar os olhos! Passem o celular na ordem da roda para cada jogador descobrir sua carta e já fazer sua primeira ação em segredo.';
     }
     return `Cai a noite número ${round}. Continuem de olhos abertos e passem o celular na ordem dos sobreviventes.`;
   }
@@ -141,7 +141,7 @@ export function buildVoteEliminationSpeech(input: VoteNarrationInput): string {
   if (input.roleName) {
     return `A vila decidiu eliminar ${input.eliminatedName}. Seu papel revelado é ${input.roleName}.`;
   }
-  return `A vila decidiu eliminar ${input.eliminatedName}.`;
+  return `A vila decidiu eliminar ${input.eliminatedName}. O papel permanece em segredo.`;
 }
 
 export function buildVictorySpeech(input: VictoryNarrationInput): string {

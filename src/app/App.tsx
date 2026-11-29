@@ -136,6 +136,7 @@ export function App() {
   );
   const [mode, setMode] = useState<GameMode>('passar_celular');
   const [debateSeconds, setDebateSeconds] = useState<number>(300);
+  const [revealVotedRole, setRevealVotedRole] = useState<boolean>(false);
 
   const [matchState, setMatchState] = useState<GameState | null>(null);
   const [narrationState, setNarrationState] = useState<NarrationPlaybackState>(() =>
@@ -355,10 +356,15 @@ export function App() {
         mode,
         presetId,
         debateSeconds,
+        revealVotedRole,
       },
     });
     recordedVictoryMatchIdRef.current = null;
-    setMatchState(match);
+    if (match.phase === 'night_intro') {
+      handleTransitionToNightIntro(match);
+    } else {
+      setMatchState(match);
+    }
   }
 
   function announceNightStep(nextState: GameState) {
@@ -492,7 +498,10 @@ export function App() {
 
     const voteSpeech = buildVoteEliminationSpeech({
       eliminatedName: target?.name ?? null,
-      roleName: target ? getRoleDefinition(target.currentRole).name : undefined,
+      roleName:
+        matchState.config.revealVotedRole && target
+          ? getRoleDefinition(target.currentRole).name
+          : undefined,
     });
 
     if (nextState.phase === 'hunter_revenge') {
@@ -555,6 +564,7 @@ export function App() {
             deck={deck}
             mode={mode}
             debateSeconds={debateSeconds}
+            revealVotedRole={revealVotedRole}
             narration={narrationState}
             onAddPlayer={handleAddPlayer}
             onUpdatePlayerName={handleUpdatePlayerName}
@@ -569,6 +579,7 @@ export function App() {
             onAutoAdaptDeck={handleAutoAdaptDeck}
             onChangeMode={setMode}
             onChangeDebateSeconds={setDebateSeconds}
+            onToggleRevealVotedRole={setRevealVotedRole}
             onChangeBackend={(backend: TtsBackend) => {
               narrator.setBackend(backend);
               persistAudioPrefs({ backend });
@@ -600,9 +611,7 @@ export function App() {
         {matchState?.phase === 'role_reveal' && (
           <RoleRevealScreen
             state={matchState}
-            onConfirmPlayerRevealed={(opts) =>
-              handleTransitionToNightIntro(markRoleRevealed(matchState, opts))
-            }
+            onConfirmPlayerRevealed={() => handleTransitionToNightIntro(markRoleRevealed(matchState))}
             onModeratorSkipToNight={() =>
               handleTransitionToNightIntro(revealAllRolesForModerator(matchState))
             }
@@ -620,6 +629,10 @@ export function App() {
             onStartNight={handleStartNightSteps}
             onSubmitNightStep={handleSubmitNightStep}
             onSubmitPassNightTurn={handleSubmitPassNightTurn}
+            onCancelMatch={() => {
+              narrator.stopSpeech();
+              setMatchState(null);
+            }}
             onRepeatNarration={() => void narrator.repeatLast()}
             onToggleMute={() => narrator.setMuted(!narrationState.muted)}
             onCycleRate={handleCycleRate}

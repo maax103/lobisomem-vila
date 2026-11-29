@@ -249,6 +249,7 @@ export interface GameConfig {
   mode: GameMode;
   presetId: PresetId;
   debateSeconds: number;
+  revealVotedRole?: boolean;
 }
 
 export interface GameState {

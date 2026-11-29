@@ -587,13 +587,18 @@ export function createMatch(options: CreateMatchOptions): GameState {
     };
   });
 
+  const isPassPhoneMode = config.mode === 'passar_celular';
+
   return {
     matchId: `match-${Date.now().toString(36)}`,
-    config,
-    phase: 'role_reveal',
+    config: {
+      ...config,
+      revealVotedRole: Boolean(config.revealVotedRole),
+    },
+    phase: isPassPhoneMode ? 'night_intro' : 'role_reveal',
     round: 1,
     players: playerStates,
-    revealIndex: 0,
+    revealIndex: isPassPhoneMode ? playerStates.length : 0,
     nightQueue: [],
     nightStepIndex: 0,
     currentNightStep: null,
